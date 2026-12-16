@@ -1,0 +1,231 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/net/html"
+)
+
+type himalaya struct{ account, config string }
+type group struct {
+	ID, Name      string
+	Unread, Total *int
+}
+
+func (g *group) mailbox() string {
+	if g.ID != "" {
+		return g.ID
+	}
+	return g.Name
+}
+
+type address struct{ Name, Email string }
+type envelope struct {
+	ID, MessageID, Subject, Date string
+	InReplyTo                    []string
+	From                         []address
+	Flags                        []struct{ IANA string }
+	seen, flagged                bool
+}
+
+func (r *envelope) title() string {
+	if r.Subject == "" {
+		return "(no subject)"
+	}
+	return r.Subject
+}
+
+type message struct {
+	Headers struct {
+		From, To, Cc  []address
+		Date, Subject string
+	}
+	Text, HTML string
+	Parts      []struct{ Filename string }
+}
+
+func (h himalaya) run(raw bool, input []byte, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	var opts []string
+	if h.account != "" {
+		opts = append(opts, "--account", h.account)
+	}
+	if h.config != "" {
+		opts = append(opts, "--config", h.config)
+	}
+	if !raw {
+		opts = append(opts, "--json")
+	}
+	cmd := exec.CommandContext(ctx, "himalaya", append(opts, args...)...)
+	cmd.Stdin = bytes.NewReader(input)
+	out, err := cmd.Output()
+	if err == nil {
+		return out, nil
+	}
+	if ctx.Err() != nil {
+		return nil, errors.New("Himalaya timed out after 90 seconds")
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && len(out) == 0 {
+		out = exit.Stderr
+	}
+	var info struct {
+		Error   string
+		Sources []string
+	}
+	if json.Unmarshal(out, &info) == nil && info.Error != "" {
+		return nil, errors.New(strings.Join(append([]string{info.Error}, info.Sources...), " · "))
+	}
+	if len(out) > 0 {
+		return nil, errors.New(strings.TrimSpace(string(out)))
+	}
+	return nil, err
+}
+func (h himalaya) get(dst any, args ...string) error {
+	data, err := h.run(false, nil, args...)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, dst)
+}
+func (h himalaya) groups() ([]*group, error) {
+	var result struct{ Mailboxes []*group }
+	err := h.get(&result, "mailbox", "list", "--counts")
+	return result.Mailboxes, err
+}
+func (h himalaya) list(box string, page, size int, query string) ([]*envelope, error) {
+	args := []string{"envelope", "list", "--mailbox=" + box, "-p", strconv.Itoa(page), "-s", strconv.Itoa(size)}
+	if query != "" {
+		args[1] = "search"
+		args = append(args, "--", query)
+	}
+	var result struct{ Envelopes []*envelope }
+	if err := h.get(&result, args...); err != nil {
+		return nil, err
+	}
+	for _, r := range result.Envelopes {
+		for _, f := range r.Flags {
+			switch f.IANA {
+			case "seen":
+				r.seen = true
+			case "flagged":
+				r.flagged = true
+			}
+		}
+	}
+	return result.Envelopes, nil
+}
+func (h himalaya) read(box, id string) (string, error) {
+	var msg message
+	if err := h.get(&msg, "message", "read", "--mailbox="+box, "--seen", "--", id); err != nil {
+		return "", err
+	}
+	return msg.article(), nil
+}
+func (h himalaya) flag(box, id, name string, on bool) error {
+	action := "remove"
+	if on {
+		action = "add"
+	}
+	_, err := h.run(false, nil, "flag", action, "--mailbox="+box, "--flag", name, "--", id)
+	return err
+}
+func (h himalaya) move(box, id, target string) error {
+	_, err := h.run(false, nil, "message", "move", "--from="+box, "--to="+target, "--", id)
+	return err
+}
+func (h himalaya) template(box, id string, all bool) (*draft, error) {
+	args := []string{"message", "compose", "--body", ""}
+	if id != "" {
+		args = []string{"message", "reply", "--mailbox=" + box, "--body", ""}
+		if all {
+			args = append(args, "--all")
+		}
+		args = append(args, "--", id)
+	}
+	data, err := h.run(true, nil, args...)
+	if err != nil {
+		return nil, err
+	}
+	return parseTemplate(data)
+}
+func (h himalaya) send(data []byte) error {
+	_, err := h.run(true, data, "message", "send")
+	return err
+}
+
+func addresses(items []address, short bool) string {
+	var names []string
+	for _, a := range items {
+		name := a.Email
+		if a.Name != "" {
+			name = a.Name
+			if !short {
+				name += " <" + a.Email + ">"
+			}
+		}
+		names = append(names, name)
+	}
+	return strings.Join(names, ", ")
+}
+func plainHTML(src string) string {
+	z := html.NewTokenizer(strings.NewReader(src))
+	var out strings.Builder
+	hidden := 0
+	for {
+		kind := z.Next()
+		switch kind {
+		case html.ErrorToken:
+			return strings.TrimSpace(out.String())
+		case html.TextToken:
+			if hidden == 0 {
+				out.Write(z.Text())
+			}
+		case html.StartTagToken, html.SelfClosingTagToken, html.EndTagToken:
+			tag, _ := z.TagName()
+			switch string(tag) {
+			case "head", "script", "style":
+				if kind == html.EndTagToken {
+					hidden = max(0, hidden-1)
+				} else if kind == html.StartTagToken {
+					hidden++
+				}
+			case "br", "p", "div", "li", "tr", "h1", "h2", "blockquote":
+				if kind != html.EndTagToken {
+					out.WriteByte('\n')
+				}
+			}
+		}
+	}
+}
+func (msg message) article() string {
+	h := msg.Headers
+	var out strings.Builder
+	fmt.Fprintf(&out, "From: %s\nTo: %s\n", addresses(h.From, false), addresses(h.To, false))
+	if len(h.Cc) > 0 {
+		fmt.Fprintf(&out, "Cc: %s\n", addresses(h.Cc, false))
+	}
+	fmt.Fprintf(&out, "Date: %s\nSubject: %s\n", h.Date, h.Subject)
+	for _, p := range msg.Parts {
+		if p.Filename != "" {
+			fmt.Fprintln(&out, "Attachment:", p.Filename)
+		}
+	}
+	body := msg.Text
+	if body == "" {
+		body = plainHTML(msg.HTML)
+	}
+	if body == "" {
+		body = "(no text)"
+	}
+	return out.String() + "\n" + body
+}
