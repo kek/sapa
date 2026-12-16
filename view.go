@@ -21,15 +21,19 @@ Groups
   l L       groups with unread or unknown counts / all groups
 
 Summary
-  n p       read next / previous unread article
-  N P       move one row (also arrows or C-n C-p)
+  l         toggle unread / all      L   show all mail
+  n p       next / previous unread article
+  N P       next / previous article, including read mail
+            Both pairs follow the reading pane when open
+  ↑ ↓       move cursor only (also C-p C-n)
   RET       display selected article and mark it read
+  H         open HTML in a separate window
   SPC       display, page down, then read next unread
-  DEL b     page up                 h   hide article
+  DEL b     page up                 Esc/q/h   hide article
   TAB       fold / unfold thread    t   threaded / flat
   d u       mark read / unread      !   toggle flag
-  a         archive selected message
-  B m       move to mailbox         r R reply / reply all
+  a         archive and advance when reading
+  B m       pick move destination   r R reply / reply all
   [ ]       newer / older page      /   Himalaya query (empty clears)
 
 Everywhere
@@ -113,15 +117,18 @@ func (e entry) line(width int, folded bool) string {
 		name = "—"
 	}
 	author := fit(name, min(24, width/4), true)
-	tree := strings.Repeat("  ", min(e.depth, 8))
+	tree := e.connector
 	if e.branch {
 		if folded {
-			tree += "▸ "
+			tree += fmt.Sprintf("▸ +%d ", e.descendants)
+			if e.unread > 0 {
+				tree += fmt.Sprintf("(%d new) ", e.unread)
+			}
 		} else {
-			tree += "▾ "
+			tree += fmt.Sprintf("▾ %d ", e.descendants+1)
 		}
 	} else if e.depth > 0 {
-		tree += "└ "
+		tree += " "
 	}
 	return fmt.Sprintf("%s %s [%s] %s%s", mark, date, author, tree, e.title())
 }
@@ -177,9 +184,12 @@ func hints(w int, pairs ...string) string {
 func (m *model) pickerView(lines []string) string {
 	p := m.picker
 	w, h := m.width, m.height
-	title := "Choose archive folder"
-	if p.move {
-		title = "Archive to"
+	title, action := "Choose archive folder", "save"
+	switch p.mode {
+	case archiveTo:
+		title, action = "Archive to", "archive"
+	case moveTo:
+		title, action = "Move to mailbox", "move"
 	}
 	lines[0] = ribbon(w, "◆ "+title, fmt.Sprintf("%d folders", len(p.folders)), "", mint)
 	lines[1] = keyStyle.Render(" / ") + fit(p.filter+"▏", w-3, false)
@@ -191,7 +201,7 @@ func (m *model) pickerView(lines []string) string {
 	for i := top; i < min(len(p.folders), top+count); i++ {
 		g := p.folders[i]
 		name := g.Name
-		if g.mailbox() == m.archiveID {
+		if p.mode != moveTo && g.mailbox() == m.archiveID {
 			name += "  ✓"
 		}
 		if i == p.index {
@@ -199,10 +209,6 @@ func (m *model) pickerView(lines []string) string {
 		} else {
 			lines[2+i-top] = fit("   "+name, w, false)
 		}
-	}
-	action := "save"
-	if p.move {
-		action = "archive"
 	}
 	lines[h-1] = hints(w, "↵", action, "esc", "cancel", "↑↓", "select", "type", "filter")
 	return strings.Join(lines, "\n")
@@ -245,10 +251,20 @@ func (m *model) View() string {
 	if m.active != nil {
 		n, index = len(m.entries), m.pos
 		mode, detail = "Summary", m.active.Name
-		if m.query != "" {
+		toggle := "unread"
+		switch m.query {
+		case "":
+			detail += "  · All mail"
+		case unreadQuery:
+			detail += "  · Unread"
+			toggle = "all"
+		default:
 			detail += "  / " + m.query
 		}
-		hint = hints(w, "SPC", "read", "a", "archive", "r", "reply", "n/p", "unread", "m", "mail", "?", "help", "q", "groups")
+		hint = hints(w, "SPC", "read", "l", toggle, "a", "archive", "H", "HTML", "r", "reply", "n/p", "unread", "m", "mail", "?", "help", "q", "groups")
+		if m.body != "" {
+			hint = hints(w, "SPC", "more/unread", "q", "close", "l", toggle, "a", "archive", "H", "HTML", "r", "reply", "n/p", "unread", "?", "help")
+		}
 		empty = "  No matching articles"
 	}
 	lines[0] = ribbon(w, "✉ tuimail", detail, account, violet)
@@ -263,7 +279,7 @@ func (m *model) View() string {
 		if m.active != nil {
 			e := m.entries[i]
 			line = e.line(w, m.folded[e.ID])
-			unread = !e.seen
+			unread = !e.seen || (m.folded[e.ID] && e.unread > 0)
 		} else {
 			g := groups[i]
 			line = g.line()
@@ -286,7 +302,17 @@ func (m *model) View() string {
 	if m.active != nil {
 		info += fmt.Sprintf("   page %d", m.page)
 	}
-	lines[count+1] = ribbon(w, mode, info, "", mint)
+	threadMode := ""
+	if m.active != nil {
+		threadMode = "t threads"
+		if m.threaded {
+			threadMode = "Tab fold · t flat"
+		}
+	}
+	if m.active == nil && m.counts != nil {
+		threadMode = "Updating counts…"
+	}
+	lines[count+1] = ribbon(w, mode, info, threadMode, mint)
 	if m.body != "" {
 		for i, line := range m.lines[m.offset:] {
 			if i == m.bodyHeight() {

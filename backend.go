@@ -30,7 +30,7 @@ func (g *group) mailbox() string {
 type address struct{ Name, Email string }
 type envelope struct {
 	ID, MessageID, Subject, Date string
-	InReplyTo                    []string
+	InReplyTo, References        []string
 	From                         []address
 	Flags                        []struct{ IANA string }
 	seen, flagged                bool
@@ -98,8 +98,15 @@ func (h himalaya) get(dst any, args ...string) error {
 	return json.Unmarshal(data, dst)
 }
 func (h himalaya) groups() ([]*group, error) {
+	return h.listGroups(false)
+}
+func (h himalaya) listGroups(counts bool) ([]*group, error) {
 	var result struct{ Mailboxes []*group }
-	err := h.get(&result, "mailbox", "list", "--counts")
+	args := []string{"mailbox", "list"}
+	if counts {
+		args = append(args, "--counts")
+	}
+	err := h.get(&result, args...)
 	return result.Mailboxes, err
 }
 func (h himalaya) list(box string, page, size int, query string) ([]*envelope, error) {
@@ -124,12 +131,16 @@ func (h himalaya) list(box string, page, size int, query string) ([]*envelope, e
 	}
 	return result.Envelopes, nil
 }
-func (h himalaya) read(box, id string) (string, error) {
-	var msg message
-	if err := h.get(&msg, "message", "read", "--mailbox="+box, "--seen", "--", id); err != nil {
-		return "", err
+func (h himalaya) fetchMessage(box, id string, seen bool) (*message, error) {
+	args := []string{"message", "read", "--mailbox=" + box}
+	if seen {
+		args = append(args, "--seen")
 	}
-	return msg.article(), nil
+	var msg message
+	if err := h.get(&msg, append(args, "--", id)...); err != nil {
+		return nil, err
+	}
+	return &msg, nil
 }
 func (h himalaya) flag(box, id, name string, on bool) error {
 	action := "remove"

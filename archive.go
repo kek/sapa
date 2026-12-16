@@ -73,20 +73,31 @@ func (h himalaya) saveArchive(id string) error {
 	return os.Rename(f.Name(), path)
 }
 
+type pickerMode int
+
+const (
+	chooseArchive pickerMode = iota
+	archiveTo
+	moveTo
+)
+
 type folderPicker struct {
 	folders []*group
 	index   int
 	filter  string
-	move    bool
+	mode    pickerMode
 }
 
-func (m *model) openPicker(move bool) {
-	p := &folderPicker{move: move}
+func (m *model) openPicker(mode pickerMode) {
+	p := &folderPicker{mode: mode}
 	m.picker = p
 	m.filterFolders("")
 	if len(p.folders) == 0 {
 		m.picker = nil
-		m.status = "No archive folders available"
+		m.status = "No destination folders available"
+		return
+	}
+	if mode == moveTo {
 		return
 	}
 	for i, g := range p.folders {
@@ -105,7 +116,7 @@ func (m *model) filterFolders(filter string) {
 	p.index = 0
 	p.folders = nil
 	for _, g := range m.groups {
-		if p.move && g == m.active {
+		if p.mode != chooseArchive && g == m.active {
 			continue
 		}
 		if strings.Contains(strings.ToLower(g.Name), strings.ToLower(filter)) {
@@ -139,12 +150,15 @@ func (m *model) pickFolder(key tea.KeyMsg) tea.Cmd {
 		}
 		g := p.folders[p.index]
 		m.picker = nil
+		if p.mode == moveTo {
+			return m.moveMessage(g.mailbox(), false)
+		}
 		if err := m.backend.saveArchive(g.mailbox()); err != nil {
 			m.status = "Cannot save archive folder: " + err.Error()
 			return nil
 		}
 		m.archiveID = g.mailbox()
-		if p.move {
+		if p.mode == archiveTo {
 			return m.archive()
 		}
 		m.status = "Archive folder · " + g.Name
@@ -160,8 +174,8 @@ func (m *model) archive() tea.Cmd {
 			m.status = "Already in " + g.Name
 			return nil
 		}
-		return m.move(g.mailbox())
+		return m.moveMessage(g.mailbox(), true)
 	}
-	m.openPicker(true)
+	m.openPicker(archiveTo)
 	return nil
 }

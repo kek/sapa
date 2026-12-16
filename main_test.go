@@ -84,7 +84,7 @@ func TestFilterAndRapidKeys(t *testing.T) {
 		t.Fatal("changed group while reading")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Bm")})
-	if m.prompt == nil || m.prompt.label != "Move to mailbox: " {
+	if m.picker == nil || m.picker.mode != moveTo {
 		t.Fatal("lost move prefix")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -132,7 +132,8 @@ func TestGroupScreen(t *testing.T) {
 	}
 }
 
-func TestMaildir(t *testing.T) {
+func testMailbox(t *testing.T) (himalaya, string) {
+	t.Helper()
 	if _, err := exec.LookPath("himalaya"); err != nil {
 		t.Skip("requires Himalaya 2")
 	}
@@ -151,6 +152,18 @@ func TestMaildir(t *testing.T) {
 	}
 	h := himalaya{"test", filepath.Join(dir, "config.toml")}
 	check(os.WriteFile(h.config, []byte(fmt.Sprintf("[accounts.test]\ndefault=true\nemail=\"me@example.org\"\n[accounts.test.maildir]\nroot=%q\n", root)), 0600))
+	return h, root
+}
+
+func TestMaildir(t *testing.T) {
+	h, root := testMailbox(t)
+	dir := filepath.Dir(root)
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	groups, err := h.groups()
 	check(err)
 	box := ""
@@ -173,8 +186,9 @@ func TestMaildir(t *testing.T) {
 	if len(rows) != 1 || rows[0].ID != "1234" {
 		t.Fatal(rows)
 	}
-	body, err := h.read(box, "1234")
+	msg, err := h.fetchMessage(box, "1234", true)
 	check(err)
+	body := msg.article()
 	if !strings.Contains(body, "Héllo") {
 		t.Fatal(body)
 	}
@@ -212,7 +226,7 @@ func TestMaildir(t *testing.T) {
 	run(m.Init())
 	run(m.load(1, "", false))
 	press(m, "a")
-	if m.picker == nil || !m.picker.move || len(m.picker.folders) != 1 || m.picker.folders[0].Name != "archive" {
+	if m.picker == nil || m.picker.mode != archiveTo || len(m.picker.folders) != 1 || m.picker.folders[0].Name != "archive" {
 		t.Fatal("expected archive picker")
 	}
 	run(m.key(tea.KeyMsg{Type: tea.KeyEnter}))
@@ -252,7 +266,7 @@ func TestArchivePicker(t *testing.T) {
 		t.Fatal("escape should cancel")
 	}
 	press(m, "Asav")
-	if m.picker == nil || m.picker.move || len(m.picker.folders) != 1 {
+	if m.picker == nil || m.picker.mode != chooseArchive || len(m.picker.folders) != 1 {
 		t.Fatal("filter failed")
 	}
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -302,7 +316,7 @@ func TestLayout(t *testing.T) {
 			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 			for _, picker := range []bool{false, true} {
 				if picker {
-					m.openPicker(true)
+					m.openPicker(archiveTo)
 				}
 				lines := strings.Split(m.View(), "\n")
 				if len(lines) != h {
@@ -316,5 +330,59 @@ func TestLayout(t *testing.T) {
 				m.picker = nil
 			}
 		}
+	}
+}
+
+func TestMovePickerMaildir(t *testing.T) {
+	h, root := testMailbox(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for _, part := range []string{"cur", "new", "tmp"} {
+		if err := os.MkdirAll(filepath.Join(root, "Projects", part), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.saveArchive(filepath.Join(root, "archive")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "inbox", "new", "1234"), []byte("From: a@example.org\r\nSubject: Move test\r\n\r\nHello"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(h, 10)
+	run := func(cmd tea.Cmd) {
+		t.Helper()
+		for cmd != nil {
+			_, cmd = m.Update(cmd())
+		}
+		if m.status != "" {
+			t.Fatal(m.status)
+		}
+	}
+	run(m.Init())
+	run(m.load(1, "", false))
+	saved := m.archiveID
+	press(m, "Bm")
+	if m.picker == nil || len(m.picker.folders) != 2 {
+		t.Fatal("expected both other mailboxes")
+	}
+	for _, g := range m.picker.folders {
+		if g == m.active {
+			t.Fatal("offered source mailbox")
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.picker != nil || m.current() == nil || m.busy {
+		t.Fatal("cancel should leave message selected")
+	}
+	press(m, "BmPROJ")
+	if m.picker == nil || len(m.picker.folders) != 1 || m.picker.folders[0].Name != "Projects" {
+		t.Fatal("filter failed")
+	}
+	run(m.key(tea.KeyMsg{Type: tea.KeyEnter}))
+	rows, err := h.list("Projects", 1, 10, "")
+	if err != nil || len(rows) != 1 || m.current() != nil {
+		t.Fatalf("move failed: %v, %d rows", err, len(rows))
+	}
+	if id, err := h.loadArchive(); err != nil || id != saved || m.archiveID != saved {
+		t.Fatal("move changed the archive preference")
 	}
 }

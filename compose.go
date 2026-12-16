@@ -237,6 +237,7 @@ func (m *model) confirm(editorErr error) {
 			if err == nil {
 				return m.change("Sending", func() error { return m.backend.send(data) }, func() tea.Cmd {
 					m.draft = nil
+					m.cache = nil
 					m.status = "Sent"
 					return nil
 				})

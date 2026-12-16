@@ -15,6 +15,8 @@ type model struct {
 	backend             himalaya
 	size, width, height int
 	groups              []*group
+	counts              *countRequest
+	cache               summaryCache
 	active              *group
 	archiveID           string
 	picker              *folderPicker
@@ -27,6 +29,7 @@ type model struct {
 	threaded            bool
 	folded              map[string]bool
 	body, openID, title string
+	opened              *message
 	lines               []string
 	offset              int
 
@@ -91,6 +94,8 @@ func (m *model) change(label string, work func() error, apply func() tea.Cmd) te
 func (m *model) Init() tea.Cmd { return m.checkMail() }
 func (m *model) checkMail() tea.Cmd {
 	old := m.group()
+	m.counts = nil
+	m.cache = nil
 	return request(m, "Checking mail", m.backend.groups, func(groups []*group) tea.Cmd {
 		sort.SliceStable(groups, func(i, j int) bool {
 			return strings.EqualFold(groups[i].Name, "inbox") && !strings.EqualFold(groups[j].Name, "inbox")
@@ -101,14 +106,8 @@ func (m *model) checkMail() tea.Cmd {
 		if err != nil {
 			m.status = "Cannot load archive folder: " + err.Error()
 		}
-		m.groupPos = 0
-		for i, g := range m.visible() {
-			if old != nil && g.ID == old.ID {
-				m.groupPos = i
-				break
-			}
-		}
-		return nil
+		m.selectGroup(old)
+		return m.fetchCounts()
 	})
 }
 func (m *model) load(page int, query string, refresh bool) tea.Cmd {
@@ -116,8 +115,22 @@ func (m *model) load(page int, query string, refresh bool) tea.Cmd {
 	if g == nil {
 		return nil
 	}
+	if refresh {
+		m.cache = nil
+	}
+	switching := m.active != nil && query != m.query
+	keep := ""
+	if r := m.current(); r != nil && (refresh || switching) {
+		keep = r.ID
+	}
+	if (m.active == nil || switching) && page == 1 && !refresh {
+		if rows, ok := m.cache.lookup(g.mailbox(), query); ok {
+			m.showSummary(g, summary{page: 1, query: query, rows: rows, pages: [][]*envelope{rows}}, keep)
+			return nil
+		}
+	}
 	next := summary{page: page, query: query}
-	if m.query == unreadQuery && query == unreadQuery {
+	if m.active != nil && !refresh && m.query == query {
 		next.pages = slices.Clone(m.pages)
 	}
 	return request(m, "Fetching summary", func() (summary, error) {
@@ -128,24 +141,35 @@ func (m *model) load(page int, query string, refresh bool) tea.Cmd {
 			m.status = "No older articles"
 			return nil
 		}
-		keep := ""
-		if r := m.current(); refresh && r != nil {
-			keep = r.ID
+		if s.page == 1 && (query == "" || (query == unreadQuery && (refresh || m.active == nil || switching))) {
+			m.remember(g.mailbox(), query, s.rows)
 		}
-		m.active = g
-		m.summary = s
-		clear(m.folded)
-		m.hide()
-		m.rebuild(keep)
+		m.showSummary(g, s, keep)
 		return nil
 	})
 }
-func (m *model) hide() { m.body = ""; m.lines = nil; m.offset = 0 }
+func (m *model) showSummary(g *group, s summary, keep string) {
+	m.active = g
+	m.summary = s
+	clear(m.folded)
+	m.hide()
+	m.rebuild(keep)
+}
+func (m *model) hide() {
+	m.body, m.openID, m.title = "", "", ""
+	m.opened = nil
+	m.lines = nil
+	m.offset = 0
+}
 func (m *model) seen(r *envelope, on bool) {
 	if r.seen == on {
 		return
 	}
+	m.changed(m.active, r)
 	r.seen = on
+	if m.threaded && len(m.folded) > 0 {
+		m.rebuild(r.ID)
+	}
 	if count := m.active.Unread; count != nil {
 		if on {
 			*count = max(0, *count-1)
@@ -154,12 +178,16 @@ func (m *model) seen(r *envelope, on bool) {
 		}
 	}
 }
-func (m *model) read() tea.Cmd {
-	r := m.current()
+func (m *model) read() tea.Cmd { return m.readAt(m.pos) }
+
+func (m *model) readAt(pos int) tea.Cmd {
+	r := m.entries[pos].envelope
 	box := m.active.mailbox()
-	return request(m, "Reading", func() (string, error) { return m.backend.read(box, r.ID) }, func(body string) tea.Cmd {
+	return request(m, "Reading", func() (*message, error) { return m.backend.fetchMessage(box, r.ID, true) }, func(msg *message) tea.Cmd {
+		m.pos = pos
 		m.seen(r, true)
-		m.body = body
+		m.opened = msg
+		m.body = msg.article()
 		m.title = r.title()
 		m.openID = r.ID
 		m.offset = 0
@@ -178,6 +206,7 @@ func (m *model) mark(k string) tea.Cmd {
 		if name == "seen" {
 			m.seen(r, on)
 		} else {
+			m.changed(m.active, r)
 			r.flagged = on
 		}
 		if k == "d" {
@@ -186,41 +215,69 @@ func (m *model) mark(k string) tea.Cmd {
 		return nil
 	})
 }
-func (m *model) move(target string) tea.Cmd {
+func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 	if target == "" {
 		return nil
 	}
-	box, r := m.active.mailbox(), m.current()
+	reading := archive && m.body != ""
+	pos := m.pos
+	if reading {
+		pos = m.openPosition()
+		if pos < 0 && len(m.folded) > 0 {
+			// The cursor may have folded a branch containing the open mail.
+			clear(m.folded)
+			m.rebuild(m.openID)
+			pos = m.openPosition()
+		}
+		if pos < 0 {
+			m.status = "Displayed message is no longer in the summary"
+			return nil
+		}
+	}
+	box, r := m.active.mailbox(), m.entries[pos].envelope
 	label := "Moving"
-	if target == m.archiveID {
+	if archive {
 		label = "Archiving"
 	}
 	return m.change(label, func() error { return m.backend.move(box, r.ID, target) }, func() tea.Cmd {
-		pos := m.pos
+		for _, g := range m.groups {
+			if g == m.active || g.Name == target || g.mailbox() == target {
+				m.changed(g, nil)
+				g.Unread = nil
+				g.Total = nil
+			}
+		}
+		if reading {
+			return m.afterArchive(pos)
+		}
 		m.rows = slices.DeleteFunc(m.rows, func(e *envelope) bool { return e == r })
 		m.pages = nil
 		m.rebuild("")
 		m.pos = min(pos, max(0, len(m.entries)-1))
 		m.hide()
-		for _, g := range m.groups {
-			if g == m.active || g.Name == target || g.mailbox() == target {
-				g.Unread = nil
-				g.Total = nil
-			}
-		}
 		return m.load(m.page, m.query, true)
 	})
 }
-func (m *model) navigate(delta int, unread bool) tea.Cmd {
+func (m *model) navigate(delta int, key string) tea.Cmd {
+	unread := key == "n" || key == "p"
 	if m.active != nil {
-		for i := m.pos + delta; i >= 0 && i < len(m.entries); i += delta {
+		// Arrow and control keys move just the summary cursor. Letter
+		// navigation follows the displayed message when the pane is open.
+		follow := m.body != "" && (unread || key == "N" || key == "P")
+		start := m.pos
+		if follow {
+			if open := m.openPosition(); open >= 0 {
+				start = open
+			}
+		}
+		for i := start + delta; i >= 0 && i < len(m.entries); i += delta {
 			if unread && m.entries[i].seen {
 				continue
 			}
-			m.pos = i
-			if unread {
-				return m.read()
+			if follow {
+				return m.readAt(i)
 			}
+			m.pos = i
 			return nil
 		}
 		m.status = "No more matching rows on this page"
@@ -238,7 +295,10 @@ func (m *model) navigate(delta int, unread bool) tea.Cmd {
 	return nil
 }
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var background tea.Cmd
 	switch msg := msg.(type) {
+	case countsReady:
+		m.applyCounts(msg)
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.reflow()
@@ -255,9 +315,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.busy = false
 		m.status = ""
 		if cmd := msg(); cmd != nil {
-			return m, cmd
+			if m.busy {
+				return m, cmd
+			}
+			background = cmd
 		}
 	case failure:
+		if m.body != "" && m.openID == "" {
+			// The archive succeeded, but fetching its successor failed.
+			m.hide()
+		}
 		m.busy = false
 		m.status = msg.Error()
 		if m.draft != nil {
@@ -270,10 +337,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.pending = m.pending[1:]
 		m.status = ""
 		if cmd := m.key(key); cmd != nil {
-			return m, cmd
+			return m, tea.Batch(background, cmd)
 		}
 	}
-	return m, nil
+	return m, background
 }
 func (m *model) key(key tea.KeyMsg) tea.Cmd {
 	k := key.String()
@@ -286,7 +353,7 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 	if m.prefix {
 		m.prefix = false
 		if k == "m" {
-			m.ask("Move to mailbox: ", "", m.move)
+			m.openPicker(moveTo)
 		}
 		return nil
 	}
@@ -299,6 +366,10 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 		case "p", "up":
 			m.helpTop = max(0, m.helpTop-1)
 		}
+		return nil
+	}
+	if m.body != "" && (k == "q" || k == "esc") {
+		m.hide()
 		return nil
 	}
 	switch k {
@@ -323,13 +394,13 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 			})
 		}
 	case "A":
-		m.openPicker(false)
+		m.openPicker(chooseArchive)
 	case "m":
 		return m.compose(k)
 	case "n", "N", "down", "ctrl+n":
-		return m.navigate(1, k == "n")
+		return m.navigate(1, k)
 	case "p", "P", "up", "ctrl+p":
-		return m.navigate(-1, k == "p")
+		return m.navigate(-1, k)
 	case "<", "home", ">", "end":
 		last := k == ">" || k == "end"
 		if m.active != nil {
@@ -363,6 +434,14 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 }
 func (m *model) summaryKey(k string) tea.Cmd {
 	switch k {
+	case "l", "L":
+		if k == "l" && m.query != unreadQuery {
+			return m.load(1, unreadQuery, false)
+		}
+		if m.query != "" {
+			return m.load(1, "", false)
+		}
+		return nil
 	case "g":
 		return m.load(m.page, m.query, true)
 	case "/":
@@ -387,11 +466,13 @@ func (m *model) summaryKey(k string) tea.Cmd {
 			return m.read()
 		}
 		if m.offset >= m.bottom() {
-			return m.navigate(1, true)
+			return m.navigate(1, "n")
 		}
 		m.offset = min(m.bottom(), m.offset+step)
 	case "b", "backspace", "ctrl+h", "pgup":
 		m.offset = max(0, m.offset-step)
+	case "H":
+		return m.openHTML(launchViewer)
 	case "h":
 		m.hide()
 	case "d", "u", "!":
@@ -399,9 +480,23 @@ func (m *model) summaryKey(k string) tea.Cmd {
 	case "t", "tab":
 		if k == "t" {
 			m.threaded = !m.threaded
+			// A selected ancestor can belong to a different loaded page.
+			// Keep the selection on the same message when leaving thread view.
+			if !m.threaded && !slices.Contains(m.rows, r) {
+				for i, page := range m.pages {
+					if slices.Contains(page, r) {
+						m.page, m.rows = i+1, page
+						break
+					}
+				}
+			}
 			clear(m.folded)
 		} else if m.entries[m.pos].branch {
-			m.folded[r.ID] = !m.folded[r.ID]
+			if m.folded[r.ID] {
+				delete(m.folded, r.ID)
+			} else {
+				m.folded[r.ID] = true
+			}
 		}
 		m.rebuild(r.ID)
 	case "a":
@@ -416,6 +511,13 @@ func (m *model) summaryKey(k string) tea.Cmd {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--html-viewer" {
+		if err := runViewer(); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		return
+	}
 	var h himalaya
 	var size int
 	flag.StringVar(&h.account, "a", "", "Himalaya account")
