@@ -1,6 +1,8 @@
-# Sa Pa
+# Sa Pa backpacker with dreads, batik t-shirt and rice hat
 
-*psst... you got mail.*
+*Email client based on Himalaya and Bubble Tea*
+
+The command is `sapa`.
 
 A keyboard-driven terminal mail client with a Gnus-style group buffer, threaded
 summary and article pane. Himalaya handles accounts, mailbox access and delivery.

@@ -18,15 +18,19 @@ func splashModel() *model {
 func TestSplashLayout(t *testing.T) {
 	m := splashModel()
 	for _, w := range []int{32, 80, 120} {
-		for _, h := range []int{7, 21, 22, 24, 50} {
+		for _, h := range []int{7, 22, 23, 24, 50} {
 			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 			view := ansi.Strip(m.View())
 			lines := strings.Split(view, "\n")
-			if len(lines) != h || !strings.Contains(view, "you got mail") {
+			if len(lines) != h || !strings.Contains(view, "Sa Pa backpacker") || !strings.Contains(view, "rice hat") || !strings.Contains(view, "You got mail") {
 				t.Fatalf("bad splash at %d × %d:\n%s", w, h, view)
 			}
-			if strings.Contains(view, dealer[4]) != (h >= 22) {
-				t.Fatalf("wrong dealer visibility at height %d", h)
+			need := 23
+			if w == 32 {
+				need = 24 // The title wraps.
+			}
+			if strings.Contains(view, backpacker[4]) != (h >= need) {
+				t.Fatalf("wrong backpacker visibility at height %d", h)
 			}
 			for _, line := range lines {
 				if ansi.StringWidth(line) > w {

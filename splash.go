@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// The dealer stays up for at least this long unless a key is pressed.
+// The backpacker stays up for at least this long unless a key is pressed.
 const splashTime = 1500 * time.Millisecond
 
 type splashElapsed struct{}
@@ -18,8 +18,8 @@ func splashTimer() tea.Cmd {
 	return tea.Tick(splashTime, func(time.Time) tea.Msg { return splashElapsed{} })
 }
 
-// Every row is 32 columns wide. dealerStyle colors cells by position.
-var dealer = []string{
+// Every row is 32 columns wide. backpackerStyle colors cells by position.
+var backpacker = []string{
 	`               /\               `,
 	`            .-'  '-.            `,
 	`         .-'        '-.         `,
@@ -52,7 +52,7 @@ var (
 	}
 )
 
-func dealerStyle(row, col int, r rune) lipgloss.Style {
+func backpackerStyle(row, col int, r rune) lipgloss.Style {
 	switch {
 	case row < 5:
 		return straw
@@ -69,26 +69,28 @@ func dealerStyle(row, col int, r rune) lipgloss.Style {
 	return keyStyle
 }
 func (m *model) splashView() string {
-	var body []string
-	// The caption below takes four rows.
-	if m.height >= len(dealer)+4 {
-		for y, row := range dealer {
+	var body, caption []string
+	for _, line := range []string{"Sa Pa backpacker", "with dreads, batik t-shirt and rice hat"} {
+		for _, part := range strings.Split(ansi.Wordwrap(line, m.width, ""), "\n") {
+			caption = append(caption, keyStyle.Render(part))
+		}
+	}
+	caption = append(caption, accent.Render("You got mail."), muted.Render(fit(m.status, m.width, false)))
+	if m.height >= len(backpacker)+1+len(caption) {
+		for y, row := range backpacker {
 			var b strings.Builder
 			for x, r := range row {
 				if r == ' ' {
 					b.WriteRune(r)
 				} else {
-					b.WriteString(dealerStyle(y, x, r).Render(string(r)))
+					b.WriteString(backpackerStyle(y, x, r).Render(string(r)))
 				}
 			}
 			body = append(body, b.String())
 		}
 		body = append(body, "")
 	}
-	body = append(body,
-		keyStyle.Render("S A   P A"),
-		accent.Render("psst... you got mail."),
-		muted.Render(fit(m.status, m.width, false)))
+	body = append(body, caption...)
 	lines := make([]string, m.height)
 	top := (m.height - len(body)) / 2
 	for i, line := range body {
