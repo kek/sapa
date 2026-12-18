@@ -1,4 +1,4 @@
-module github.com/kek/tuimail
+module github.com/kek/sapa
 
 go 1.26.0
 

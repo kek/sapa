@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-const helpText = `tuimail   ·   keyboard reference
+const helpText = `sapa   ·   keyboard reference
 
 Groups
   n p       next / previous group with unread or unknown counts
@@ -218,6 +218,9 @@ func (m *model) View() string {
 	if h < 7 || w < 32 {
 		return fit("Resize to at least 32 × 7", w, false)
 	}
+	if m.splash {
+		return m.splashView()
+	}
 	lines := make([]string, h)
 	if m.picker != nil {
 		return m.pickerView(lines)
@@ -267,7 +270,7 @@ func (m *model) View() string {
 		}
 		empty = "  No matching articles"
 	}
-	lines[0] = ribbon(w, "✉ tuimail", detail, account, violet)
+	lines[0] = ribbon(w, "✉ sapa", detail, account, violet)
 	count := m.count()
 	top := max(0, min(index-count/2, n-count))
 	if n == 0 {

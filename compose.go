@@ -196,7 +196,7 @@ func (m *model) edit() tea.Cmd {
 		m.status = "Invalid editor · m resumes draft"
 		return nil
 	}
-	dir, err := os.MkdirTemp("", "tuimail-")
+	dir, err := os.MkdirTemp("", "sapa-")
 	if err != nil {
 		m.status = err.Error()
 		return nil

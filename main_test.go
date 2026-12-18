@@ -127,7 +127,7 @@ func TestGroupScreen(t *testing.T) {
 	m.groups = []*group{{Name: "inbox"}}
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	lines := strings.Split(ansi.Strip(m.View()), "\n")
-	if len(lines) != 24 || !strings.Contains(lines[0], "✉ tuimail  All folders") || strings.TrimRight(lines[1], " ") != " ▸      ?: inbox" || strings.TrimRight(lines[22], " ") != " Groups  1/1" {
+	if len(lines) != 24 || !strings.Contains(lines[0], "✉ sapa  All folders") || strings.TrimRight(lines[1], " ") != " ▸      ?: inbox" || strings.TrimRight(lines[22], " ") != " Groups  1/1" {
 		t.Fatal(lines)
 	}
 }

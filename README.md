@@ -1,4 +1,6 @@
-# tuimail
+# Sa Pa
+
+*psst... you got mail.*
 
 A keyboard-driven terminal mail client with a Gnus-style group buffer, threaded
 summary and article pane. Himalaya handles accounts, mailbox access and delivery.
@@ -8,21 +10,23 @@ Himalaya 2.x on your PATH. Tested with Himalaya 2.2.1. Run `himalaya configure`
 if you need to create an account.
 
 ```sh
-git clone https://github.com/kek/tuimail.git
-cd tuimail
-go build -o tuimail .
-./tuimail
-./tuimail -a work -s 50
-./tuimail -c ~/.config/himalaya/config.toml
+git clone https://github.com/kek/sapa.git
+cd sapa
+go build -o sapa .
+./sapa
+./sapa -a work -s 50
+./sapa -c ~/.config/himalaya/config.toml
 ```
 
-With Nix, build with `nix shell nixpkgs#go -c go build -o tuimail .`.
+With Nix, build with `nix shell nixpkgs#go -c go build -o sapa .`.
 
-The interface respects `NO_COLOR`. If your shell sets it, run `env -u NO_COLOR ./tuimail` for the color theme.
+The interface respects `NO_COLOR`. If your shell sets it, run `env -u NO_COLOR ./sapa` for the color theme.
 
 ## Startup and refresh
 
-You can open folders while tuimail fetches unread counts in the background.
+A splash screen covers the first mail check. Press any key to skip it.
+
+You can open folders while sapa fetches unread counts in the background.
 On IMAP this avoids waiting for a separate count request per folder.
 Reopening a folder within a minute reuses its first page in memory. All-mail
 and unread views are cached separately, up to eight pages in total. Message
@@ -82,7 +86,7 @@ WebKitGTK. On NixOS you can supply the library path at build time.
 ```sh
 webkit=$(nix build --no-link --print-out-paths nixpkgs#webkitgtk_4_1)
 nix shell nixpkgs#go nixpkgs#gcc -c go build \
-  -ldflags "-X main.webkitLibrary=$webkit/lib/libwebkit2gtk-4.1.so.0" -o tuimail .
+  -ldflags "-X main.webkitLibrary=$webkit/lib/libwebkit2gtk-4.1.so.0" -o sapa .
 ```
 
 ## Threads
@@ -95,7 +99,7 @@ the selected message.
 
 Threading uses Message-ID, In-Reply-To and any References supplied by the
 envelope list. Replies with a shared missing parent stay together. When links
-are missing, tuimail also matches reply subjects such as `Re:`, `Sv:` and
+are missing, sapa also matches reply subjects such as `Re:`, `Sv:` and
 `AW:` unless multiple originals match. This fallback can group unrelated
 replies with the same subject.
 
@@ -132,10 +136,11 @@ Press **A** from the group list or summary to change the destination without
 moving mail. The group list marks the chosen folder with **◆ archive**.
 If that folder disappears, refresh the group list with **g** and choose again.
 
-tuimail stores the folder ID locally in the user config directory under
-`tuimail/` (usually `~/.config/tuimail/` on Linux). Choices are separate for
+sapa stores the folder ID locally in the user config directory under
+`sapa/` (usually `~/.config/sapa/` on Linux). Choices are separate for
 each account name and configuration path. Running without `-a` uses a separate
-default preference.
+default preference. Choices saved in the older `tuimail/` directory still
+work until you choose a new folder.
 
 ## Writing
 

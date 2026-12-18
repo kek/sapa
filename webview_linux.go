@@ -66,7 +66,7 @@ static const char *show_mail(const char *library,const char *html){
     LOAD(webkit_uri_request_get_uri);
     if(!gtk_init_check(NULL,NULL)) return "HTML viewer needs a graphical display";
     Obj win=gtk_window_new(0);
-    gtk_window_set_title(win,"tuimail — HTML message");
+    gtk_window_set_title(win,"sapa — HTML message");
     gtk_window_set_default_size(win,960,760);
     Obj view=webkit_web_view_new_with_context(webkit_web_context_new_ephemeral());
     webkit_settings_set_enable_javascript(webkit_web_view_get_settings(view),0);

@@ -34,6 +34,8 @@ type model struct {
 	offset              int
 
 	help, prefix, busy bool
+	// splashHold keeps the splash up until its timer fires.
+	splash, splashHold bool
 	helpTop            int
 	status             string
 	prompt             *prompt
@@ -91,7 +93,12 @@ func request[T any](m *model, label string, work func() (T, error), apply func(T
 func (m *model) change(label string, work func() error, apply func() tea.Cmd) tea.Cmd {
 	return request(m, label, func() (struct{}, error) { return struct{}{}, work() }, func(struct{}) tea.Cmd { return apply() })
 }
-func (m *model) Init() tea.Cmd { return m.checkMail() }
+func (m *model) Init() tea.Cmd {
+	if m.splash {
+		return tea.Batch(splashTimer(), m.checkMail())
+	}
+	return m.checkMail()
+}
 func (m *model) checkMail() tea.Cmd {
 	old := m.group()
 	m.counts = nil
@@ -297,12 +304,16 @@ func (m *model) navigate(delta int, key string) tea.Cmd {
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var background tea.Cmd
 	switch msg := msg.(type) {
+	case splashElapsed:
+		m.splashHold = false
+		m.splash = m.splash && m.busy
 	case countsReady:
 		m.applyCounts(msg)
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.reflow()
 	case tea.KeyMsg:
+		m.splash = false
 		// A terminal read can contain several rapid keystrokes, e.g. B m.
 		if msg.Type == tea.KeyRunes && !msg.Paste && !msg.Alt && len(msg.Runes) > 1 {
 			for _, r := range msg.Runes {
@@ -313,6 +324,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case completed:
 		m.busy = false
+		m.splash = m.splash && m.splashHold
 		m.status = ""
 		if cmd := msg(); cmd != nil {
 			if m.busy {
@@ -321,6 +333,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			background = cmd
 		}
 	case failure:
+		m.splash = false
 		if m.body != "" && m.openID == "" {
 			// The archive succeeded, but fetching its successor failed.
 			m.hide()
@@ -531,7 +544,9 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if _, err := tea.NewProgram(newModel(h, size), tea.WithAltScreen()).Run(); err != nil {
+	m := newModel(h, size)
+	m.splash, m.splashHold = true, true
+	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
