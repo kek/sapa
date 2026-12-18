@@ -2,26 +2,7 @@
 
 *Email client based on Himalaya and Bubble Tea*
 
-```text
-               /\
-            .-'  '-.
-         .-'        '-.
-      .-'              '-.
-   .-'____________________'-.
-       )()|  ~    ~  |()(
-       ()(|  o    -  |)()
-       )()|    __    |()(
-       ()( \  '--'  / )()
-       )()  '.____.'  ()(
-     .-()(--.|    |.--)()-.
-    /  )() @  \__/  @ ()(  \
-   / * o @ * o @@ o * @ o * \
-  /  o|@ * o @ ** @ o * @|o  \
- (____)|* .----------. *|(____)
-       |o | \      / | o|
-       |@ |  '-..-'  | @|
-       |* '----------' *|
-```
+<img src="assets/mascot.svg" width="480" alt="Winking backpacker with blond dreadlocks, a batik t-shirt and a conical straw hat in front of green rice terraces">
 
 The command is `sapa`.
 
