@@ -2,6 +2,27 @@
 
 *Email client based on Himalaya and Bubble Tea*
 
+```text
+               /\
+            .-'  '-.
+         .-'        '-.
+      .-'              '-.
+   .-'____________________'-.
+       )()|  ~    ~  |()(
+       ()(|  o    -  |)()
+       )()|    __    |()(
+       ()( \  '--'  / )()
+       )()  '.____.'  ()(
+     .-()(--.|    |.--)()-.
+    /  )() @  \__/  @ ()(  \
+   / * o @ * o @@ o * @ o * \
+  /  o|@ * o @ ** @ o * @|o  \
+ (____)|* .----------. *|(____)
+       |o | \      / | o|
+       |@ |  '-..-'  | @|
+       |* '----------' *|
+```
+
 The command is `sapa`.
 
 A keyboard-driven terminal mail client with a Gnus-style group buffer, threaded
