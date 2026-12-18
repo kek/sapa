@@ -14,7 +14,7 @@ import (
 )
 
 // Separate files keep independent accounts from overwriting one another.
-func (h himalaya) archivePath(app string) (string, error) {
+func (h himalaya) archivePath() (string, error) {
 	root, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
@@ -30,21 +30,14 @@ func (h himalaya) archivePath(app string) (string, error) {
 		}
 	}
 	key := sha256.Sum256([]byte(h.account + "\x00" + strings.Join(paths, "\x00")))
-	return filepath.Join(root, app, fmt.Sprintf("archive-%x.json", key[:16])), nil
+	return filepath.Join(root, "sapa", fmt.Sprintf("archive-%x.json", key[:16])), nil
 }
 func (h himalaya) loadArchive() (string, error) {
-	path, err := h.archivePath("sapa")
+	path, err := h.archivePath()
 	if err != nil {
 		return "", err
 	}
 	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		// Keep choices saved before the program was renamed.
-		if path, err = h.archivePath("tuimail"); err != nil {
-			return "", err
-		}
-		data, err = os.ReadFile(path)
-	}
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
@@ -56,13 +49,10 @@ func (h himalaya) loadArchive() (string, error) {
 	return id, err
 }
 func (h himalaya) saveArchive(id string) error {
-	path, err := h.archivePath("sapa")
+	path, err := h.archivePath()
 	if err != nil {
 		return err
 	}
-	return writeArchive(path, id)
-}
-func writeArchive(path, id string) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err

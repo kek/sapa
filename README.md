@@ -153,8 +153,7 @@ If that folder disappears, refresh the group list with **g** and choose again.
 sapa stores the folder ID locally in the user config directory under
 `sapa/` (usually `~/.config/sapa/` on Linux). Choices are separate for
 each account name and configuration path. Running without `-a` uses a separate
-default preference. Choices saved in the older `tuimail/` directory still
-work until you choose a new folder.
+default preference.
 
 ## Writing
 

@@ -68,23 +68,3 @@ func TestSplashDismissal(t *testing.T) {
 		t.Fatal("splash swallowed the key")
 	}
 }
-func TestLegacyArchive(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	h := himalaya{account: "test"}
-	old, err := h.archivePath("tuimail")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = writeArchive(old, "old"); err != nil {
-		t.Fatal(err)
-	}
-	if id, err := h.loadArchive(); err != nil || id != "old" {
-		t.Fatal(id, err)
-	}
-	if err = h.saveArchive("new"); err != nil {
-		t.Fatal(err)
-	}
-	if id, err := h.loadArchive(); err != nil || id != "new" {
-		t.Fatal(id, err)
-	}
-}
