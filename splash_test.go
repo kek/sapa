@@ -11,7 +11,7 @@ import (
 
 func splashModel() *model {
 	m := newModel(himalaya{}, 10)
-	m.splash, m.splashHold = true, true
+	m.splash = true
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	return m
 }
@@ -42,18 +42,12 @@ func TestSplashLayout(t *testing.T) {
 }
 func TestSplashDismissal(t *testing.T) {
 	loaded := completed(func() tea.Cmd { return nil })
-	for _, order := range [][]tea.Msg{{loaded, splashElapsed{}}, {splashElapsed{}, loaded}} {
-		m := splashModel()
-		m.Update(order[0])
-		if !m.splash {
-			t.Fatal("splash ended early")
-		}
-		m.Update(order[1])
-		if m.splash {
-			t.Fatal("splash stayed after loading")
-		}
-	}
 	m := splashModel()
+	m.Update(loaded)
+	if m.splash {
+		t.Fatal("splash stayed after loading")
+	}
+	m = splashModel()
 	m.Update(failure{errors.New("offline")})
 	if m.splash || !strings.Contains(m.View(), "offline") {
 		t.Fatal("splash hid the error")

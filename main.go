@@ -34,13 +34,13 @@ type model struct {
 	offset              int
 
 	help, prefix, busy bool
-	// splashHold keeps the splash up until its timer fires.
-	splash, splashHold bool
-	helpTop            int
-	status             string
-	prompt             *prompt
-	draft              *draft
-	pending            []tea.KeyMsg
+	// splash covers the first mail check unless a key is pressed.
+	splash  bool
+	helpTop int
+	status  string
+	prompt  *prompt
+	draft   *draft
+	pending []tea.KeyMsg
 }
 
 func newModel(h himalaya, size int) *model {
@@ -94,9 +94,6 @@ func (m *model) change(label string, work func() error, apply func() tea.Cmd) te
 	return request(m, label, func() (struct{}, error) { return struct{}{}, work() }, func(struct{}) tea.Cmd { return apply() })
 }
 func (m *model) Init() tea.Cmd {
-	if m.splash {
-		return tea.Batch(splashTimer(), m.checkMail())
-	}
 	return m.checkMail()
 }
 func (m *model) checkMail() tea.Cmd {
@@ -304,9 +301,6 @@ func (m *model) navigate(delta int, key string) tea.Cmd {
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var background tea.Cmd
 	switch msg := msg.(type) {
-	case splashElapsed:
-		m.splashHold = false
-		m.splash = m.splash && m.busy
 	case countsReady:
 		m.applyCounts(msg)
 	case tea.WindowSizeMsg:
@@ -324,7 +318,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case completed:
 		m.busy = false
-		m.splash = m.splash && m.splashHold
+		m.splash = false
 		m.status = ""
 		if cmd := msg(); cmd != nil {
 			if m.busy {
@@ -545,7 +539,7 @@ func main() {
 		os.Exit(2)
 	}
 	m := newModel(h, size)
-	m.splash, m.splashHold = true, true
+	m.splash = true
 	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

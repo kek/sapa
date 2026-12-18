@@ -2,21 +2,10 @@ package main
 
 import (
 	"strings"
-	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
-
-// The backpacker stays up for at least this long unless a key is pressed.
-const splashTime = 1500 * time.Millisecond
-
-type splashElapsed struct{}
-
-func splashTimer() tea.Cmd {
-	return tea.Tick(splashTime, func(time.Time) tea.Msg { return splashElapsed{} })
-}
 
 // Every row is 32 columns wide. backpackerStyle colors cells by position.
 var backpacker = []string{
