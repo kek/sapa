@@ -9,8 +9,24 @@ The command is `sapa`.
 A keyboard-driven terminal mail client with a Gnus-style group buffer, threaded
 summary and article pane. Himalaya handles accounts, mailbox access and delivery.
 
-The interface uses Go and Bubble Tea. Build with Go 1.26 or newer and have
-Himalaya 2.x on your PATH. Tested with Himalaya 2.2.1. Run `himalaya configure`
+## Installing
+
+With Nix, the flake supplies a tested Himalaya and, on Linux, WebKitGTK for
+HTML mail. It uses its own Himalaya even if you have another on your PATH.
+
+```sh
+nix run github:kek/sapa               # try it
+nix profile install github:kek/sapa   # install it
+```
+
+In a NixOS flake, add `sapa.url = "github:kek/sapa";` to your inputs and
+`inputs.sapa.packages.${pkgs.stdenv.hostPlatform.system}.default` to
+`environment.systemPackages`. This requires passing `inputs` to your modules
+through `specialArgs`.
+
+Without Nix, build with Go 1.26 or newer and have
+Himalaya on your PATH. Release 2.2.1 does not work: its JSON output is older.
+Use the revision pinned in `flake.nix`. Run `himalaya configure`
 if you need to create an account.
 
 ```sh
@@ -22,7 +38,7 @@ go build -o sapa .
 ./sapa -c ~/.config/himalaya/config.toml
 ```
 
-With Nix, build with `nix shell nixpkgs#go -c go build -o sapa .`.
+For development, `nix develop` opens a shell with Go and Himalaya.
 
 The interface respects `NO_COLOR`. If your shell sets it, run `env -u NO_COLOR ./sapa` for the color theme.
 
@@ -85,13 +101,7 @@ HTTPS link opens it in your default browser.
 
 HTML viewing requires Linux, a graphical session, a cgo-enabled build and
 WebKitGTK 4.1 (`libwebkit2gtk-4.1.so.0`). The terminal UI works without
-WebKitGTK. On NixOS you can supply the library path at build time.
-
-```sh
-webkit=$(nix build --no-link --print-out-paths nixpkgs#webkitgtk_4_1)
-nix shell nixpkgs#go nixpkgs#gcc -c go build \
-  -ldflags "-X main.webkitLibrary=$webkit/lib/libwebkit2gtk-4.1.so.0" -o sapa .
-```
+WebKitGTK. The Nix package includes it.
 
 ## Threads
 

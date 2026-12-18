@@ -1,0 +1,72 @@
+{
+  description = "Email client based on Himalaya and Bubble Tea";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Release 2.2.1 has an older JSON format that sapa cannot read.
+    himalaya.url = "github:pimalaya/himalaya/84136bbb93298df148555110f97955cd1244e067";
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      himalaya,
+    }:
+    let
+      inherit (nixpkgs) lib;
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
+      eachSystem =
+        f:
+        lib.genAttrs systems (
+          system: f nixpkgs.legacyPackages.${system} himalaya.packages.${system}.default
+        );
+    in
+    {
+      packages = eachSystem (pkgs: himalayaCli: {
+        default = pkgs.buildGoModule {
+          pname = "sapa";
+          version = "0-unstable-${builtins.substring 0 8 self.lastModifiedDate}";
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./go.mod
+              ./go.sum
+              (lib.fileset.fileFilter (file: file.hasExt "go") ./.)
+            ];
+          };
+          # Update after changing go.mod: set to lib.fakeHash and build.
+          vendorHash = "sha256-ufW6az8kUUDA7LjByKspHXhixF1BTJv0fhxB+eyuRdg=";
+
+          ldflags = lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            "-X main.webkitLibrary=${lib.getLib pkgs.webkitgtk_4_1}/lib/libwebkit2gtk-4.1.so.0"
+          ];
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          nativeCheckInputs = [ himalayaCli ];
+          # Use the tested himalaya even if PATH has another version.
+          postInstall = ''
+            wrapProgram $out/bin/sapa --prefix PATH : ${lib.makeBinPath [ himalayaCli ]}
+          '';
+
+          meta = {
+            description = "Email client based on Himalaya and Bubble Tea";
+            homepage = "https://github.com/kek/sapa";
+            mainProgram = "sapa";
+          };
+        };
+      });
+
+      devShells = eachSystem (pkgs: himalayaCli: {
+        default = pkgs.mkShell {
+          packages = [
+            pkgs.go
+            himalayaCli
+          ];
+        };
+      });
+    };
+}
