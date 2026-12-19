@@ -25,9 +25,9 @@ In a NixOS flake, add `sapa.url = "github:kek/sapa";` to your inputs and
 through `specialArgs`.
 
 Without Nix, build with Go 1.26 or newer and have
-Himalaya on your PATH. Release 2.2.1 does not work: its JSON output is older.
-Use the revision pinned in `flake.nix`. Run `himalaya configure`
-if you need to create an account.
+Himalaya 3 on your PATH. Tested with Himalaya 3.0.0; older versions do not work.
+To set up an account, start from Himalaya's
+[sample configuration](https://github.com/pimalaya/himalaya/blob/v3.0.0/config.sample.toml).
 
 ```sh
 git clone https://github.com/kek/sapa.git
@@ -81,7 +81,7 @@ Arrow keys always move the summary cursor independently of the reader.
 | d / u / ! | Mark read and advance / mark unread / toggle flag |
 | a / A | Archive the selected message / choose the archive folder |
 | B then m | Pick a mailbox and move the selected message |
-| / | Search with a Himalaya query such as `subject invoice` |
+| / | Search with a Himalaya query such as `subject:invoice` or `from:alice is:unread` |
 | [ / ] | Newer / older page |
 | g | Refresh current view |
 | Ctrl-U / Ctrl-G | Clear / cancel prompt |

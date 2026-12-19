@@ -3,8 +3,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # Release 2.2.1 has an older JSON format that sapa cannot read.
-    himalaya.url = "github:pimalaya/himalaya/84136bbb93298df148555110f97955cd1244e067";
+    # sapa depends on the JSON output. Run the tests when changing this.
+    himalaya.url = "github:pimalaya/himalaya/v3.0.0";
   };
 
   outputs =

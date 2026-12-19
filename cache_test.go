@@ -15,8 +15,8 @@ func TestCountsDoNotBlockOpeningInbox(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	const fake = `#!/bin/sh
 case "$*" in
- "--json mailbox list") echo '{"mailboxes":[{"name":"inbox"}]}' ;;
- "--json mailbox list --counts") echo '{"mailboxes":[{"name":"inbox","unread":4,"total":12}]}' ;;
+ "--json mailbox list") echo '{"mailboxes":[{"name":"inbox"}],"errors":[]}' ;;
+ "--json mailbox list --counts") echo '{"mailboxes":[{"name":"inbox","unread":4,"total":12}],"errors":[]}' ;;
  "--json envelope list "*) echo '{"envelopes":[{"id":"message"}]}' ;;
  *) exit 2 ;;
 esac

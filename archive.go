@@ -19,11 +19,7 @@ func (h himalaya) archivePath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	config := h.config
-	if config == "" {
-		config = os.Getenv("HIMALAYA_CONFIG")
-	}
-	paths := filepath.SplitList(config)
+	paths := filepath.SplitList(h.config)
 	for i, path := range paths {
 		if abs, err := filepath.Abs(path); err == nil {
 			paths[i] = abs

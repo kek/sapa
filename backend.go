@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -52,6 +53,20 @@ type message struct {
 	Parts      []struct{ Filename string }
 }
 
+// Himalaya exits 3 when it acted on only part of a request. Its output is
+// still valid and lists what failed.
+type partial struct {
+	Errors []struct{ Error string }
+}
+
+func (p *partial) Error() string {
+	var problems []string
+	for _, e := range p.Errors {
+		problems = append(problems, e.Error)
+	}
+	return strings.Join(problems, " · ")
+}
+
 func (h himalaya) run(raw bool, input []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -59,8 +74,8 @@ func (h himalaya) run(raw bool, input []byte, args ...string) ([]byte, error) {
 	if h.account != "" {
 		opts = append(opts, "--account", h.account)
 	}
-	if h.config != "" {
-		opts = append(opts, "--config", h.config)
+	for _, path := range filepath.SplitList(h.config) {
+		opts = append(opts, "--config", path)
 	}
 	if !raw {
 		opts = append(opts, "--json")
@@ -75,8 +90,14 @@ func (h himalaya) run(raw bool, input []byte, args ...string) ([]byte, error) {
 		return nil, errors.New("Himalaya timed out after 90 seconds")
 	}
 	var exit *exec.ExitError
-	if errors.As(err, &exit) && len(out) == 0 {
-		out = exit.Stderr
+	if errors.As(err, &exit) {
+		var p partial
+		if exit.ExitCode() == 3 && json.Unmarshal(out, &p) == nil && len(p.Errors) > 0 {
+			return out, &p
+		}
+		if len(out) == 0 {
+			out = exit.Stderr
+		}
 	}
 	var info struct {
 		Error   string
@@ -92,7 +113,9 @@ func (h himalaya) run(raw bool, input []byte, args ...string) ([]byte, error) {
 }
 func (h himalaya) get(dst any, args ...string) error {
 	data, err := h.run(false, nil, args...)
-	if err != nil {
+	// One unreadable message should not hide the rest of a listing.
+	var p *partial
+	if err != nil && !errors.As(err, &p) {
 		return err
 	}
 	return json.Unmarshal(data, dst)
@@ -101,13 +124,22 @@ func (h himalaya) groups() ([]*group, error) {
 	return h.listGroups(false)
 }
 func (h himalaya) listGroups(counts bool) ([]*group, error) {
-	var result struct{ Mailboxes []*group }
+	var result struct {
+		Mailboxes []*group
+		Errors    *[]struct{}
+	}
 	args := []string{"mailbox", "list"}
 	if counts {
 		args = append(args, "--counts")
 	}
-	err := h.get(&result, args...)
-	return result.Mailboxes, err
+	if err := h.get(&result, args...); err != nil {
+		return nil, err
+	}
+	// Older versions omit this key and can return blank messages.
+	if result.Errors == nil {
+		return nil, errors.New("sapa needs Himalaya 3 or newer")
+	}
+	return result.Mailboxes, nil
 }
 func (h himalaya) list(box string, page, size int, query string) ([]*envelope, error) {
 	args := []string{"envelope", "list", "--mailbox=" + box, "-p", strconv.Itoa(page), "-s", strconv.Itoa(size)}
@@ -169,9 +201,16 @@ func (h himalaya) template(box, id string, all bool) (*draft, error) {
 	}
 	return parseTemplate(data)
 }
-func (h himalaya) send(data []byte) error {
-	_, err := h.run(true, data, "message", "send")
-	return err
+
+// send returns a warning when the message went out but a later step, such as
+// saving a copy, failed. Treating that as an error would invite a second send.
+func (h himalaya) send(data []byte) (warning string, err error) {
+	_, err = h.run(false, data, "message", "send")
+	var p *partial
+	if errors.As(err, &p) {
+		return p.Error(), nil
+	}
+	return "", err
 }
 
 func addresses(items []address, short bool) string {

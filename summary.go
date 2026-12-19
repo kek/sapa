@@ -1,6 +1,6 @@
 package main
 
-const unreadQuery = "not flag seen"
+const unreadQuery = "is:unread"
 
 type summary struct {
 	page  int

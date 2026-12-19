@@ -235,10 +235,13 @@ func (m *model) confirm(editorErr error) {
 		switch action {
 		case "y":
 			if err == nil {
-				return m.change("Sending", func() error { return m.backend.send(data) }, func() tea.Cmd {
+				return request(m, "Sending", func() (string, error) { return m.backend.send(data) }, func(warning string) tea.Cmd {
 					m.draft = nil
 					m.cache = nil
 					m.status = "Sent"
+					if warning != "" {
+						m.status = "Sent, do not resend · " + warning
+					}
 					return nil
 				})
 			}

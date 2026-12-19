@@ -135,7 +135,7 @@ func TestGroupScreen(t *testing.T) {
 func testMailbox(t *testing.T) (himalaya, string) {
 	t.Helper()
 	if _, err := exec.LookPath("himalaya"); err != nil {
-		t.Skip("requires Himalaya 2")
+		t.Skip("requires Himalaya 3")
 	}
 	dir := t.TempDir()
 	root := filepath.Join(dir, "mail")
@@ -199,7 +199,7 @@ func TestMaildir(t *testing.T) {
 	}
 	check(h.flag(box, "1234", "flagged", true))
 	check(h.flag(box, "1234", "seen", false))
-	rows, err = h.list(box, 1, 10, "subject Salut")
+	rows, err = h.list(box, 1, 10, "subject:Salut")
 	check(err)
 	if len(rows) != 1 || !rows[0].flagged || rows[0].seen {
 		t.Fatal("flags")
