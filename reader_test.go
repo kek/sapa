@@ -58,6 +58,28 @@ func TestPageKeysStayInMessage(t *testing.T) {
 		t.Fatal("space should still read the next message")
 	}
 }
+func TestPageKeysMoveInSummary(t *testing.T) {
+	m := newModel(himalaya{}, 100)
+	m.busy = false
+	m.active = &group{Name: "inbox"}
+	for i := range 50 {
+		m.rows = append(m.rows, &envelope{ID: fmt.Sprint(i)})
+	}
+	m.threaded = false
+	m.rebuild("")
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24}) // 21 rows
+	for i, tc := range []struct {
+		key  tea.KeyType
+		want int
+	}{
+		{tea.KeyPgDown, 20}, {tea.KeyPgDown, 40}, {tea.KeyPgDown, 49}, {tea.KeyPgDown, 49},
+		{tea.KeyPgUp, 29}, {tea.KeyPgUp, 9}, {tea.KeyPgUp, 0}, {tea.KeyPgUp, 0},
+	} {
+		if _, cmd := m.Update(tea.KeyMsg{Type: tc.key}); cmd != nil || m.busy || m.body != "" || m.pos != tc.want {
+			t.Fatalf("key %d: at %d, want %d", i, m.pos, tc.want)
+		}
+	}
+}
 func TestReadingPaneMaildir(t *testing.T) {
 	for _, tc := range []struct {
 		name, query string

@@ -95,7 +95,7 @@ the selected message and mark it read. The raw view stops after 1 MB.
 | H | Open a separate HTML window |
 | v / V | Show all headers / the raw source; press again for the article |
 | Esc, q or h | Close the reading pane and stay in the summary |
-| PgDn / PgUp | Page through the displayed article without leaving it |
+| PgDn / PgUp | Page through the displayed article, or through the summary if none is open |
 | b or Backspace | Page up in article |
 | Tab / t | Fold a thread / switch between threaded and flat lists |
 | d / u / ! | Mark read and advance / mark unread / toggle flag |

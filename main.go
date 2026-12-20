@@ -497,6 +497,14 @@ func (m *model) summaryKey(k string) tea.Cmd {
 		return nil
 	}
 	step := max(1, m.bodyHeight()-1)
+	if m.body == "" && (k == "pgdown" || k == "pgup") {
+		rows := max(1, m.count()-1)
+		if k == "pgup" {
+			rows = -rows
+		}
+		m.pos = max(0, min(m.pos+rows, len(m.entries)-1))
+		return nil
+	}
 	switch k {
 	case "enter", "ctrl+j":
 		return m.read()
