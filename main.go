@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -41,6 +42,13 @@ type model struct {
 	prompt  *prompt
 	draft   *draft
 	pending []tea.KeyMsg
+
+	bodies    map[bodyKey]*body
+	bodyOrder []bodyKey
+	// maxFetching is zero in tests that do not want prefetching.
+	fetching, maxFetching int
+	marks                 sync.WaitGroup
+	background            []tea.Cmd
 }
 
 func newModel(h himalaya, size int) *model {
@@ -79,7 +87,15 @@ func (m *model) current() *envelope {
 type completed func() tea.Cmd
 type failure struct{ error }
 
+// request first waits for messages being marked read, so that a move or
+// refresh cannot overtake them.
 func request[T any](m *model, label string, work func() (T, error), apply func(T) tea.Cmd) tea.Cmd {
+	return start(m, label, func() (T, error) {
+		m.marks.Wait()
+		return work()
+	}, apply)
+}
+func start[T any](m *model, label string, work func() (T, error), apply func(T) tea.Cmd) tea.Cmd {
 	m.busy = true
 	m.status = label + "…"
 	return func() tea.Msg {
@@ -165,16 +181,19 @@ func (m *model) hide() {
 	m.lines = nil
 	m.offset = 0
 }
-func (m *model) seen(r *envelope, on bool) {
+func (m *model) seen(r *envelope, on bool) { m.setSeen(m.active, r, on) }
+
+// The user may have left the group when a background mark fails.
+func (m *model) setSeen(g *group, r *envelope, on bool) {
 	if r.seen == on {
 		return
 	}
-	m.changed(m.active, r)
+	m.changed(g, r)
 	r.seen = on
-	if m.threaded && len(m.folded) > 0 {
-		m.rebuild(r.ID)
+	if row := m.current(); row != nil && g == m.active && m.threaded && len(m.folded) > 0 {
+		m.rebuild(row.ID)
 	}
-	if count := m.active.Unread; count != nil {
+	if count := g.Unread; count != nil {
 		if on {
 			*count = max(0, *count-1)
 		} else {
@@ -184,21 +203,6 @@ func (m *model) seen(r *envelope, on bool) {
 }
 func (m *model) read() tea.Cmd { return m.readAt(m.pos) }
 
-func (m *model) readAt(pos int) tea.Cmd {
-	r := m.entries[pos].envelope
-	box := m.active.mailbox()
-	return request(m, "Reading", func() (*message, error) { return m.backend.fetchMessage(box, r.ID, true) }, func(msg *message) tea.Cmd {
-		m.pos = pos
-		m.seen(r, true)
-		m.opened = msg
-		m.body = msg.article()
-		m.title = r.title()
-		m.openID = r.ID
-		m.offset = 0
-		m.reflow()
-		return nil
-	})
-}
 func (m *model) mark(k string) tea.Cmd {
 	r := m.current()
 	box := m.active.mailbox()
@@ -298,7 +302,7 @@ func (m *model) navigate(delta int, key string) tea.Cmd {
 	}
 	return nil
 }
-func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *model) update(msg tea.Msg) tea.Cmd {
 	var background tea.Cmd
 	switch msg := msg.(type) {
 	case countsReady:
@@ -322,7 +326,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.status = ""
 		if cmd := msg(); cmd != nil {
 			if m.busy {
-				return m, cmd
+				return cmd
 			}
 			background = cmd
 		}
@@ -344,10 +348,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.pending = m.pending[1:]
 		m.status = ""
 		if cmd := m.key(key); cmd != nil {
-			return m, tea.Batch(background, cmd)
+			return tea.Batch(background, cmd)
 		}
 	}
-	return m, background
+	return background
 }
 func (m *model) key(key tea.KeyMsg) tea.Cmd {
 	k := key.String()
@@ -540,8 +544,10 @@ func main() {
 	}
 	m := newModel(h, size)
 	m.splash = true
+	m.maxFetching = parallelFetches
 	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	m.finishMarks()
 }

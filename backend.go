@@ -34,6 +34,7 @@ type envelope struct {
 	InReplyTo, References        []string
 	From                         []address
 	Flags                        []struct{ IANA string }
+	Size                         int64
 	seen, flagged                bool
 }
 

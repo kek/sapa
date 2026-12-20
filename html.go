@@ -24,6 +24,8 @@ func (m *model) openHTML(show func(*message) error) tea.Cmd {
 	var msg *message
 	if m.body != "" {
 		id, msg = m.openID, m.opened
+	} else {
+		msg = m.bodies[m.bodyKey(row)].loaded()
 	}
 	return m.change("Opening HTML", func() error {
 		if msg == nil {

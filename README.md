@@ -49,8 +49,13 @@ A splash screen covers the first mail check. Press any key to skip it.
 You can open folders while sapa fetches unread counts in the background.
 On IMAP this avoids waiting for a separate count request per folder.
 Reopening a folder within a minute reuses its first page in memory. All-mail
-and unread views are cached separately, up to eight pages in total. Message
-bodies are never cached on disk. Press **g** for fresh results.
+and unread views are cached separately, up to eight pages in total. Press
+**g** for fresh results.
+
+sapa fetches the messages around the cursor in the background, so opening the
+next one is usually immediate. Fetching ahead does not mark them read. Messages
+over 1 MB are fetched only when you open them. The last 64 messages stay in
+memory and are never cached on disk.
 
 ## Reading
 
