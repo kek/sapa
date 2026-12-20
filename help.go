@@ -23,7 +23,7 @@ func (m *model) shortcuts() []shortcut {
 		}
 	}
 	toggle := "unread mail"
-	if m.query == unreadQuery {
+	if unreadOnly(m.query) {
 		toggle = "all mail"
 	}
 	threads := "threads"
@@ -45,11 +45,15 @@ func (m *model) shortcuts() []shortcut {
 		{"v", headers}, {"V", raw},
 	}
 	if m.body == "" {
-		return append([]shortcut{
+		var search []shortcut
+		if m.origin != nil {
+			search = []shortcut{{"ESC", "end search"}}
+		}
+		return append(append(search, []shortcut{
 			{"SPC", "read"}, {"a", "archive"}, {"l", toggle}, {"r", "reply"},
 			{"n/p", "next/prev unread"}, {"m", "mail"}, {"H", "HTML"}, {"q", "folders"},
 			{"N/P", "next/prev"}, {"↑/↓", "next/prev"}, {"↵", "read"}, {"R", "reply all"},
-		}, common...)
+		}...), common...)
 	}
 	return append([]shortcut{
 		{"SPC", "more/next unread"}, {"a", "archive"}, {"q", "close"}, {"r", "reply"},

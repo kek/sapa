@@ -11,7 +11,7 @@ type summary struct {
 type fetchPage func(box string, page, size int, query string) ([]*envelope, error)
 
 func (s *summary) fetch(list fetchPage, box string, size int, refresh bool) error {
-	if s.query != unreadQuery {
+	if !unreadOnly(s.query) {
 		rows, err := list(box, s.page, size, s.query)
 		if err == nil && refresh && len(rows) == 0 && s.page > 1 {
 			s.page--

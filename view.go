@@ -209,13 +209,14 @@ func (m *model) View() string {
 	if m.active != nil {
 		n, index = len(m.entries), m.pos
 		mode, detail = "Summary", m.active.Name
-		switch m.query {
-		case "":
-			detail += "  · All mail"
-		case unreadQuery:
+		search, unread := splitUnread(m.query)
+		if search != "" {
+			detail += "  / " + search
+		}
+		if unread {
 			detail += "  · Unread"
-		default:
-			detail += "  / " + m.query
+		} else if search == "" {
+			detail += "  · All mail"
 		}
 		empty = "  No matching articles"
 	}

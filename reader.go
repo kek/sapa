@@ -24,13 +24,7 @@ func (m *model) afterArchive(pos int) tea.Cmd {
 	m.layout, m.raw = article, ""
 	m.offset = 0
 	m.reflow()
-	drop := func(e *envelope) bool { return e.ID == removed }
-	// The current page and rows can share their backing array.
-	m.rows = slices.DeleteFunc(slices.Clone(m.rows), drop)
-	for i, batch := range m.pages {
-		m.pages[i] = slices.DeleteFunc(batch, drop)
-	}
-	delete(m.folded, removed)
+	m.forget(removed)
 	// Removing a parent can detach a reply that was only displayed as
 	// context. Follow it to its own page before rebuilding the thread.
 	if nextID != "" {
@@ -53,9 +47,10 @@ func (m *model) afterArchive(pos int) tea.Cmd {
 		m.pos = min(pos, max(0, len(m.entries)-1))
 	}
 	// Unread pages are snapshots. Refreshing here would discard messages
-	// already marked seen and restart at the first page.
+	// already marked seen and restart at the first page. Archived mail also
+	// stays in a folder of all mail, so its pages do not shift.
 	page := m.page
-	if m.query == unreadQuery {
+	if unreadOnly(m.query) || m.allMail() {
 		if nextID != "" && m.current() != nil && m.current().ID == nextID {
 			return m.read()
 		}

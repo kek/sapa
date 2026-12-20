@@ -25,6 +25,7 @@ type model struct {
 	onlyUnread          bool
 
 	summary
+	origin              *origin
 	entries             []entry
 	pos                 int
 	threaded            bool
@@ -173,6 +174,7 @@ func (m *model) load(page int, query string, refresh bool) tea.Cmd {
 	})
 }
 func (m *model) showSummary(g *group, s summary, keep string) {
+	m.noteOrigin(s)
 	m.active = g
 	m.summary = s
 	clear(m.folded)
@@ -252,9 +254,19 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 	if archive {
 		label = "Archiving"
 	}
-	return m.change(label, func() error { return m.backend.move(box, r.ID, target) }, func() tea.Cmd {
+	work := func() error { return m.backend.move(box, r.ID, target) }
+	var sources []*group
+	if m.allMail() {
+		sources = m.sources()
+		var boxes []string
+		for _, g := range sources {
+			boxes = append(boxes, g.mailbox())
+		}
+		work = func() error { return m.backend.moveCopies(box, r, boxes, target) }
+	}
+	return m.change(label, work, func() tea.Cmd {
 		for _, g := range m.groups {
-			if g == m.active || g.Name == target || g.mailbox() == target {
+			if g == m.active || g.Name == target || g.mailbox() == target || slices.Contains(sources, g) {
 				m.changed(g, nil)
 				g.Unread = nil
 				g.Total = nil
@@ -262,6 +274,15 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 		}
 		if reading {
 			return m.afterArchive(pos)
+		}
+		if m.allMail() {
+			// The message is still in this folder, so a fresh list would
+			// bring it back.
+			m.forget(r.ID)
+			m.rebuild("")
+			m.pos = min(pos, max(0, len(m.entries)-1))
+			m.hide()
+			return nil
 		}
 		m.rows = slices.DeleteFunc(m.rows, func(e *envelope) bool { return e == r })
 		m.pages = nil
@@ -382,6 +403,9 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 		m.hide()
 		return nil
 	}
+	if k == "esc" && m.active != nil && m.origin != nil {
+		return m.leaveSearch()
+	}
 	switch k {
 	case "?":
 		m.help = !m.help
@@ -447,17 +471,20 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 func (m *model) summaryKey(k string) tea.Cmd {
 	switch k {
 	case "l", "L":
-		if k == "l" && m.query != unreadQuery {
-			return m.load(1, unreadQuery, false)
-		}
-		if m.query != "" {
-			return m.load(1, "", false)
+		search, unread := splitUnread(m.query)
+		if query := joinUnread(search, k == "l" && !unread); query != m.query {
+			return m.load(1, query, false)
 		}
 		return nil
 	case "g":
 		return m.load(m.page, m.query, true)
 	case "/":
-		m.ask("Search: ", m.query, func(q string) tea.Cmd { return m.load(1, q, true) })
+		search, unread := splitUnread(m.query)
+		label := "Search: "
+		if unread {
+			label = "Search unread: "
+		}
+		m.ask(label, search, func(q string) tea.Cmd { return m.load(1, joinUnread(q, unread), true) })
 	case "]":
 		return m.load(m.page+1, m.query, false)
 	case "[":

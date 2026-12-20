@@ -74,8 +74,12 @@ Arrow keys always move the summary cursor independently of the reader.
 
 **f** lists all mail from the sender of the displayed or selected message. It
 searches the folder that holds all mail if the server has one, as Gmail does.
-Otherwise it searches the current folder only. **L** shows the whole folder
-again and **q** returns to the folder list.
+Otherwise it searches the current folder only.
+
+**Esc** leaves the results of **f** or **/** and returns to the list and message
+you started from. If a message is open, the first **Esc** closes it. **q**
+returns to the folder list. Within results, **l** switches between unread and
+all matches and **L** shows all matches.
 
 **v** expands the headers above the article and **V** shows the raw source. Both
 show headers exactly as sent, without decoding. With the pane closed, they open
@@ -86,7 +90,7 @@ the selected message and mark it read. The raw view stops after 1 MB.
 | n / p | Next / previous unread group or article |
 | N / P | Next / previous group or article, including read mail |
 | ↑ / ↓ or Ctrl-P / Ctrl-N | Move the cursor only |
-| l / L | Toggle unread and all mail / show all mail in the current folder |
+| l / L | Toggle unread and all mail / show all mail, within the current folder or search |
 | Enter | Open the selected message |
 | H | Open a separate HTML window |
 | v / V | Show all headers / the raw source; press again for the article |
@@ -99,6 +103,7 @@ the selected message and mark it read. The raw view stops after 1 MB.
 | B then m | Pick a mailbox and move the selected message |
 | / | Search with a Himalaya query such as `subject:invoice` or `from:alice is:unread` |
 | f | Find all mail from this sender |
+| Esc | With the pane closed, leave search results |
 | [ / ] | Newer / older page |
 | s | Switch account |
 | g | Refresh current view |
@@ -146,7 +151,7 @@ the same folder and search. Refreshing clears this context. Threading does
 not fetch bodies or mark messages read.
 
 Refreshing an unread search starts at the first page.
-Clear the search with **/**, **Ctrl-U**, **Enter**. Attachments are listed by
+Leave a search with **Esc**. Attachments are listed by
 name. The terminal pane displays HTML-only mail as text.
 
 ## Switching accounts
@@ -175,6 +180,11 @@ the next message in summary order, including previously read messages.
 If there is no next message, the pane closes and you stay in the summary.
 **Esc** or **q** closes the pane without archiving. Press **q** again to
 return to the folder list.
+
+Gmail keeps every message in All Mail, where **f** searches. There, archiving
+moves the message out of the inbox and the folder you started from, and drops
+it from the results. It appears again if you reload the list, since it is still
+in All Mail. **B m** works the same way.
 
 Press **A** from the group list or summary to change the destination without
 moving mail. The group list marks the chosen folder with **◆ archive**.

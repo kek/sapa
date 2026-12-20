@@ -75,6 +75,11 @@ func (m *model) changed(g *group, updated *envelope) {
 		delete(m.cache, key)
 	}
 	delete(m.cache, cacheKey{g.mailbox(), unreadQuery})
+	// A search can cover another folder that holds the same message.
+	if o := m.origin; o != nil && o.group != g {
+		delete(m.cache, cacheKey{o.group.mailbox(), ""})
+		delete(m.cache, cacheKey{o.group.mailbox(), unreadQuery})
+	}
 }
 
 type cacheKey struct{ box, query string }

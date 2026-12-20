@@ -177,7 +177,7 @@ func (m *model) archive() tea.Cmd {
 		if g.mailbox() != m.archiveID {
 			continue
 		}
-		if g == m.active {
+		if g == m.active && !m.allMail() {
 			m.status = "Already in " + g.Name
 			return nil
 		}
