@@ -80,9 +80,11 @@ func (m *model) showLayout(l layout) tea.Cmd {
 	case article:
 		m.body = m.opened.article()
 	case allHeaders:
-		if m.body = headerBlock(m.raw); m.body == "" {
-			m.body = "(no headers)"
+		headers := strings.TrimRight(headerBlock(m.raw), "\r\n")
+		if headers == "" {
+			headers = "(no headers)"
 		}
+		m.body = headers + "\n" + m.opened.content()
 	case rawSource:
 		m.body = m.raw
 		if len(m.raw) > maxRawView {

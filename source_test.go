@@ -51,6 +51,7 @@ func TestSourceMaildir(t *testing.T) {
 			t.Fatal("selected message was not opened")
 		}
 		check(allHeaders, "by mx.example.org", "Body=20")
+		check(allHeaders, "Body "+m.openID, "Body=20")
 		settle(m, press(m, "V"))
 		check(rawSource, "Body=20", "Body one")
 		settle(m, press(m, "V"))
@@ -80,6 +81,28 @@ func TestSourceMaildir(t *testing.T) {
 	if err != nil || len(rows) != 0 {
 		t.Fatal("not marked read", len(rows), err)
 	}
+}
+func TestSpacePagesPastHeaders(t *testing.T) {
+	m := newModel(himalaya{}, 10)
+	m.busy = false
+	m.active = &group{Name: "inbox"}
+	m.rows = []*envelope{{ID: "one", seen: true}, {ID: "two"}}
+	m.rebuild("")
+	m.opened = &message{Text: strings.Repeat("text\n", 40) + "The end"}
+	m.openID, m.body = "one", "text"
+	m.raw = strings.Repeat("X-Header: 1\r\n", 40) + "\r\nraw"
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	press(m, "v")
+	for range 50 {
+		seen := strings.Contains(m.View(), "The end")
+		if cmd := press(m, " "); cmd != nil {
+			if !seen {
+				t.Fatal("left the message before its end")
+			}
+			return
+		}
+	}
+	t.Fatal("never moved on")
 }
 func TestSourceFailureKeepsArticle(t *testing.T) {
 	fakeHimalaya(t, `case "$*" in *--raw*) echo Offline >&2; exit 1 ;; esac; echo '{"text":"Hello"}'`)

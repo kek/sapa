@@ -321,6 +321,12 @@ func (msg message) article() string {
 		fmt.Fprintf(&out, "Cc: %s\n", addresses(h.Cc, false))
 	}
 	fmt.Fprintf(&out, "Date: %s\nSubject: %s\n", h.Date, h.Subject)
+	return out.String() + msg.content()
+}
+
+// content is what follows the headers: attachment names and the text.
+func (msg message) content() string {
+	var out strings.Builder
 	for _, p := range msg.Parts {
 		if p.Filename != "" {
 			fmt.Fprintln(&out, "Attachment:", p.Filename)

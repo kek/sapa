@@ -72,9 +72,9 @@ With the reading pane open, **n**, **p**, **N** and **P** open the destination
 message at the top. With the pane closed, they only move the selection.
 Arrow keys always move the summary cursor independently of the reader.
 
-**v** shows all headers and **V** the raw source of the displayed message, both
-exactly as sent, without decoding. With the pane closed, they open the selected
-message and mark it read. The raw view stops after 1 MB.
+**v** expands the headers above the article and **V** shows the raw source. Both
+show headers exactly as sent, without decoding. With the pane closed, they open
+the selected message and mark it read. The raw view stops after 1 MB.
 
 | Keys | Action |
 | --- | --- |
