@@ -5,58 +5,113 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 )
 
-// Every row is 32 columns wide. backpackerStyle colors cells by position.
-var backpacker = []string{
-	`               /\               `,
-	`            .-'  '-.            `,
-	`         .-'        '-.         `,
-	`      .-'              '-.      `,
-	`   .-'____________________'-.   `,
-	`       )()|  ~    ~  |()(       `,
-	`       ()(|  o    -  |)()       `,
-	`       )()|    __    |()(       `,
-	`       ()( \  '--'  / )()       `,
-	`       )()  '.____.'  ()(       `,
-	`     .-()(--.|    |.--)()-.     `,
-	`    /  )() @  \__/  @ ()(  \    `,
-	`   / * o @ * o @@ o * @ o * \   `,
-	`  /  o|@ * o @ ** @ o * @|o  \  `,
-	` (____)|* .----------. *|(____) `,
-	`       |o | \      / | o|       `,
-	`       |@ |  '-..-'  | @|       `,
-	`       |* '----------' *|       `,
+// mascot is pixel art, 32 pixels square. Each letter is a color in palette
+// and a dot is transparent. After editing it, update the README image with
+//
+//	go test -run TestMascotImage -update
+var mascot = []string{
+	"..............OOOO..............",
+	"............OOhhhhOO............",
+	"..........OOhhHhhHhhOO..........",
+	"........OOhhHhhhhhhHhhOO........",
+	".......OyyyyyyyyyyyyyyyyO.......",
+	"....OOOOOOOOOOOOOOOOOOOOOOOO....",
+	"..OOddDddOddDddDDddDddOddDddOO..",
+	".OddDddDdOddDddDDddDddOdDddDddO.",
+	".dddDDdOOsddSddSSddSddsOOdDDddd.",
+	"OddDddDOssSdsSSssSSsdSssODddDddO",
+	"ODDDddDOsssSssssssssSsssODddDDDO",
+	"OddDDDDOssswksssssssssssODDDDddO",
+	"OddDddDOsssiksssssskkkssODddDddO",
+	"ODDDddDOsssiissppsssssssODddDDDO",
+	"OddDDDDOBppssksssskssppBODDDDddO",
+	"OddDddDOBBsssskkkkssssBBODddDddO",
+	"ODDDddDOBBBBssBBBBssBBBBODddDDDO",
+	"OmmDDDOOOBBBBBBBBBBBBBBOOODDDmmO",
+	"OddDddObbOObbBBBBBBbbOObbOddDddO",
+	"OOOOrrObmbbbbbobbobbbbbmbOrrOOOO",
+	".OgODDObbObbmbbbbbbmbbObbODDOgO.",
+	".OgOOOObOOOOOOOOOOOOOOOObOOOOgO.",
+	".OggObbmOewwwwwwwwwwwweOmbbOggO.",
+	".OGgOObbOwewwwwwwwwwwewObbOOgGO.",
+	".OGGOOssOwwewwwrrwwwewwOssOOGGO.",
+	"OnnnNOssOwwwewwrrwwewwwOssONnnnO",
+	"OnnNNOOOOwwwwwwwwwwwwwwOOOONNnnO",
+	".OOOO..OOOOOOOOOOOOOOOOOO..OOOO.",
+	".......OjjjjjjjOOjjjjjjjO.......",
+	"........OssSOOO..OOOSssO........",
+	".......OllllO......OllllO.......",
+	".......OOOOOO......OOOOOO.......",
 }
 
-var (
-	straw  = lipgloss.NewStyle().Foreground(lipgloss.Color("222"))
-	dreads = lipgloss.NewStyle().Foreground(lipgloss.Color("137"))
-	skin   = lipgloss.NewStyle().Foreground(lipgloss.Color("180"))
-	paper  = lipgloss.NewStyle().Foreground(lipgloss.Color("255")).Bold(true)
-	batik  = map[rune]lipgloss.Style{
-		'*': lipgloss.NewStyle().Foreground(lipgloss.Color("213")),
-		'o': lipgloss.NewStyle().Foreground(lipgloss.Color("215")),
-		'@': lipgloss.NewStyle().Foreground(mint),
-	}
-)
-
-func backpackerStyle(row, col int, r rune) lipgloss.Style {
-	switch {
-	case row < 5:
-		return straw
-	case row < 12 && (col >= 7 && col < 10 || col >= 22 && col < 25) && (r == '(' || r == ')'):
-		return dreads
-	case row >= 14 && col >= 10 && col < 22:
-		return paper
-	case row < 10 || row == 14 && (col < 7 || col > 24):
-		return skin
-	}
-	if style, ok := batik[r]; ok {
-		return style
-	}
-	return keyStyle
+var palette = map[byte]string{
+	'O': "#3b2a24", // outline
+	'h': "#f7ebc4", // straw
+	'H': "#dcc48c",
+	'y': "#c08a3a", // brim
+	'd': "#f0c65c", // dreads
+	'D': "#a9742f",
+	'B': "#d39a45", // beard
+	's': "#ffe6d8", // skin
+	'S': "#f3bfa9",
+	'k': "#2b2230", // eyes and mouth
+	'i': "#3f8fe0", // blue eye
+	'p': "#f78f88", // sunburn
+	'w': "#ffffff", // letter
+	'e': "#b9c6de",
+	'r': "#e5484d", // seal
+	'b': "#1f9fa3", // batik
+	'm': "#f06bb0",
+	'o': "#ffc04d",
+	'g': "#5aa552", // backpack
+	'G': "#3a7a3f",
+	'n': "#f39344", // sleeping mat
+	'N': "#c8662b",
+	'j': "#5468b8", // shorts
+	'l': "#7a4a2a", // shoes
 }
+
+// mascotLines draws two pixels per cell, one above the other.
+func mascotLines() []string {
+	color := func(c byte) lipgloss.Color { return lipgloss.Color(palette[c]) }
+	plain := lipgloss.ColorProfile() == termenv.Ascii
+	var lines []string
+	for y := 0; y < len(mascot); y += 2 {
+		var b strings.Builder
+		for x := range mascot[y] {
+			top, bottom := mascot[y][x], mascot[y+1][x]
+			if plain {
+				// Without color, leave the dark pixels empty.
+				top, bottom = light(top), light(bottom)
+			}
+			style := lipgloss.NewStyle()
+			switch {
+			case top == '.' && bottom == '.':
+				b.WriteByte(' ')
+			case top == bottom:
+				b.WriteString(style.Foreground(color(top)).Render("█"))
+			case bottom == '.':
+				b.WriteString(style.Foreground(color(top)).Render("▀"))
+			case top == '.':
+				b.WriteString(style.Foreground(color(bottom)).Render("▄"))
+			default:
+				b.WriteString(style.Foreground(color(top)).Background(color(bottom)).Render("▀"))
+			}
+		}
+		lines = append(lines, b.String())
+	}
+	return lines
+}
+func light(c byte) byte {
+	if strings.IndexByte(".OkiyDBSpreGN", c) >= 0 {
+		return '.'
+	}
+	return 'w'
+}
+
 func (m *model) splashView() string {
 	var body, caption []string
 	for _, line := range []string{"Sa Pa backpacker", "with dreads, batik t-shirt and rice hat"} {
@@ -65,19 +120,8 @@ func (m *model) splashView() string {
 		}
 	}
 	caption = append(caption, accent.Render("You got mail."), muted.Render(fit(m.status, m.width, false)))
-	if m.height >= len(backpacker)+1+len(caption) {
-		for y, row := range backpacker {
-			var b strings.Builder
-			for x, r := range row {
-				if r == ' ' {
-					b.WriteRune(r)
-				} else {
-					b.WriteString(backpackerStyle(y, x, r).Render(string(r)))
-				}
-			}
-			body = append(body, b.String())
-		}
-		body = append(body, "")
+	if art := mascotLines(); m.height >= len(art)+1+len(caption) {
+		body = append(art, "")
 	}
 	body = append(body, caption...)
 	lines := make([]string, m.height)

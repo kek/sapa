@@ -2,7 +2,7 @@
 
 *Email client based on Himalaya and Bubble Tea*
 
-<img src="assets/mascot.svg" width="480" alt="Winking backpacker with blond dreadlocks, a batik t-shirt and a conical straw hat in front of green rice terraces">
+<img src="assets/mascot.svg" width="320" alt="Pixel art of a winking, sunburnt backpacker with big blond dreadlocks, a beard, a batik t-shirt and a small rice hat, holding a letter">
 
 The command is `sapa`.
 
