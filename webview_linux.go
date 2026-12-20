@@ -19,6 +19,15 @@ static int (*webkit_navigation_action_is_user_gesture)(Obj);
 static Obj (*webkit_navigation_action_get_request)(Obj);
 static const char *(*webkit_uri_request_get_uri)(Obj);
 static int (*gtk_show_uri_on_window)(Obj,const char*,unsigned,Obj);
+static int (*gdk_event_get_keyval)(Obj,unsigned*);
+static void (*gtk_widget_destroy)(Obj);
+
+static int key(Obj window,Obj event,Obj data){
+    unsigned k=0;
+    if(!gdk_event_get_keyval(event,&k) || (k!='q' && k!=0xff1b)) return 0; // q or Esc
+    gtk_widget_destroy(window);
+    return 1;
+}
 
 static void loaded(Obj view,int event,Obj data){
     if(event==3){ // WEBKIT_LOAD_FINISHED
@@ -58,6 +67,8 @@ static const char *show_mail(const char *library,const char *html){
     API(void,webkit_settings_set_enable_javascript,(Obj,int));
     API(void,webkit_web_view_load_html,(Obj,const char*,const char*));
     LOAD(gtk_main_quit);
+    LOAD(gtk_widget_destroy);
+    LOAD(gdk_event_get_keyval);
     LOAD(gtk_show_uri_on_window);
     LOAD(webkit_policy_decision_ignore);
     LOAD(webkit_navigation_policy_decision_get_navigation_action);
@@ -72,6 +83,7 @@ static const char *show_mail(const char *library,const char *html){
     webkit_settings_set_enable_javascript(webkit_web_view_get_settings(view),0);
     gtk_container_add(win,view);
     g_signal_connect_data(win,"destroy",gtk_main_quit,NULL,NULL,0);
+    g_signal_connect_data(win,"key-press-event",(void(*)(void))key,NULL,NULL,0);
     g_signal_connect_data(view,"load-changed",(void(*)(void))loaded,NULL,NULL,0);
     g_signal_connect_data(view,"decide-policy",(void(*)(void))policy,win,NULL,0);
     gtk_widget_show_all(win);

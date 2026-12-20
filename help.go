@@ -51,13 +51,13 @@ func (m *model) shortcuts() []shortcut {
 		}
 		return append(append(search, []shortcut{
 			{"SPC", "read"}, {"a", "archive"}, {"l", toggle}, {"r", "reply"},
-			{"n/p", "next/prev unread"}, {"m", "mail"}, {"H", "HTML"}, {"q", "folders"},
+			{"n/p", "next/prev unread"}, {"m", "mail"}, {"h", "HTML"}, {"q", "folders"},
 			{"N/P", "next/prev"}, {"↑/↓", "next/prev"}, {"↵", "read"}, {"R", "reply all"},
 		}...), common...)
 	}
 	return append([]shortcut{
 		{"SPC", "more/next unread"}, {"a", "archive"}, {"q", "close"}, {"r", "reply"},
-		{"n/p", "next/prev unread"}, {"b", "page up"}, {"H", "HTML"},
+		{"n/p", "next/prev unread"}, {"b", "page up"}, {"h", "HTML"},
 		{"N/P", "next/prev"}, {"↑/↓", "move cursor"}, {"↵", "read at cursor"},
 		{"R", "reply all"}, {"m", "mail"}, {"l", toggle},
 	}, common...)

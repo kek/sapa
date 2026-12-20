@@ -98,9 +98,9 @@ the selected message and mark it read. The raw view stops after 1 MB.
 | ↑ / ↓ or Ctrl-P / Ctrl-N | Move the cursor only |
 | l / L | Toggle unread and all mail / show all mail, within the current folder or search |
 | Enter | Open the selected message |
-| H | Open a separate HTML window |
+| h | Open a separate HTML window; **q** or **Esc** closes it |
 | v / V | Show all headers / the raw source; press again for the article |
-| Esc, q or h | Close the reading pane and stay in the summary |
+| Esc or q | Close the reading pane and stay in the summary |
 | PgDn / PgUp | Page through the displayed article, or through the summary if none is open |
 | b or Backspace | Page up in article |
 | Tab / t | Fold a thread / switch between threaded and flat lists |
@@ -123,10 +123,11 @@ view. Press **?** or **Esc** to hide them.
 
 ## HTML reader
 
-Press **H** (Shift+H) in the summary to open the selected message in a
-separate WebKitGTK window. When the reading pane is open, **H** shows the
+Press **h** in the summary to open the selected message in a
+separate WebKitGTK window. When the reading pane is open, **h** shows the
 displayed message without fetching it again. Opening a message from the
 summary marks it read once the window loads. Plain-text mail works too.
+Press **q** or **Esc** in the window to close it.
 
 The viewer disables JavaScript and blocks remote images and stylesheets.
 It keeps basic formatting and inline styles. Embedded attachment images
