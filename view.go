@@ -11,43 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-const helpText = `sapa   ·   keyboard reference
-
-Groups
-  n p       next / previous group with unread or unknown counts
-  N P       next / previous group (also arrows or C-n C-p)
-  RET       enter group with all articles
-  SPC       enter group with unread articles
-  l L       groups with unread or unknown counts / all groups
-
-Summary
-  l         toggle unread / all      L   show all mail
-  n p       next / previous unread article
-  N P       next / previous article, including read mail
-            Both pairs follow the reading pane when open
-  ↑ ↓       move cursor only (also C-p C-n)
-  RET       display selected article and mark it read
-  H         open HTML in a separate window
-  SPC       display, page down, then read next unread
-  DEL b     page up                 Esc/q/h   hide article
-  TAB       fold / unfold thread    t   threaded / flat
-  d u       mark read / unread      !   toggle flag
-  a         archive and advance when reading
-  B m       pick move destination   r R reply / reply all
-  [ ]       newer / older page      /   Himalaya query (empty clears)
-
-Everywhere
-  A         choose archive folder
-  s         switch account
-  m         compose in $VISUAL or $EDITOR
-  g         refresh                 < > first / last row
-  q         back or quit            ?   help
-  C-g       cancel a prompt
-`
-
-var helpLines = strings.Split(strings.TrimSuffix(helpText, "\n"), "\n")
-
-func (m *model) maxHelp() int { return max(0, len(helpLines)-m.height+1) }
 func clean(s string) string {
 	return strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
@@ -85,19 +48,19 @@ func wrap(body string, width int) []string {
 	return lines
 }
 func (m *model) count() int {
+	rows := m.height - 2 - len(m.footer())
 	if m.body != "" {
-		return max(1, (m.height-3)/3)
+		return max(1, rows/3)
 	}
-	return m.height - 3
+	return rows
 }
-func (m *model) bodyHeight() int { return max(1, m.height-m.count()-4) }
+func (m *model) bodyHeight() int { return max(1, m.height-m.count()-3-len(m.footer())) }
 func (m *model) bottom() int     { return max(0, len(m.lines)-m.bodyHeight()) }
 func (m *model) reflow() {
 	if m.body != "" && m.width >= 32 {
 		m.lines = wrap(m.body, m.width)
 		m.offset = min(m.offset, m.bottom())
 	}
-	m.helpTop = min(m.helpTop, m.maxHelp())
 }
 func (e entry) line(width int, folded bool) string {
 	mark := " "
@@ -232,20 +195,6 @@ func (m *model) View() string {
 	if m.picker != nil {
 		return m.pickerView(lines)
 	}
-	if m.help {
-		for i, line := range helpLines[m.helpTop:] {
-			if i == h-1 {
-				break
-			}
-			if strings.HasPrefix(line, "  ") {
-				lines[i] = fit(line, w, false)
-			} else {
-				lines[i] = accent.Render(fit(line, w, false))
-			}
-		}
-		lines[h-1] = hints(w, "↑↓", "scroll", "q", "close")
-		return strings.Join(lines, "\n")
-	}
 	account := m.backend.account
 	if account == "" {
 		account = "default"
@@ -256,28 +205,22 @@ func (m *model) View() string {
 	if m.onlyUnread {
 		detail = "Unread folders"
 	}
-	hint := hints(w, "↵", "open", "SPC", "unread", "m", "mail", "A", "archive folder", "s", "account", "g", "refresh", "?", "help", "q", "quit")
 	empty := "  No groups"
 	if m.active != nil {
 		n, index = len(m.entries), m.pos
 		mode, detail = "Summary", m.active.Name
-		toggle := "unread"
 		switch m.query {
 		case "":
 			detail += "  · All mail"
 		case unreadQuery:
 			detail += "  · Unread"
-			toggle = "all"
 		default:
 			detail += "  / " + m.query
-		}
-		hint = hints(w, "SPC", "read", "l", toggle, "a", "archive", "H", "HTML", "r", "reply", "n/p", "unread", "m", "mail", "?", "help", "q", "groups")
-		if m.body != "" {
-			hint = hints(w, "SPC", "more/unread", "q", "close", "l", toggle, "a", "archive", "H", "HTML", "r", "reply", "n/p", "unread", "?", "help")
 		}
 		empty = "  No matching articles"
 	}
 	lines[0] = ribbon(w, "✉ sapa", detail, account, violet)
+	footer := m.footer()
 	count := m.count()
 	top := max(0, min(index-count/2, n-count))
 	if n == 0 {
@@ -342,8 +285,9 @@ func (m *model) View() string {
 		if m.offset < m.bottom() {
 			progress = fmt.Sprintf("%d%%", 100*m.offset/m.bottom())
 		}
-		lines[h-2] = ribbon(w, "Article", m.title, progress, violet)
+		lines[h-1-len(footer)] = ribbon(w, "Article", m.title, progress, violet)
 	}
+	copy(lines[h-len(footer):], footer)
 	if p := m.prompt; p != nil {
 		if p.recipients != "" {
 			lines[h-2] = ribbon(w, "To", p.recipients, "", mint)
@@ -352,8 +296,6 @@ func (m *model) View() string {
 		lines[h-1] = accent.Render(ansi.TruncateLeft(text, max(0, ansi.StringWidth(text)-w+1), ""))
 	} else if m.status != "" {
 		lines[h-1] = notice.Render(fit(" "+m.status, w, false))
-	} else {
-		lines[h-1] = hint
 	}
 	return strings.Join(lines, "\n")
 }

@@ -91,7 +91,12 @@ Arrow keys always move the summary cursor independently of the reader.
 | s | Switch account |
 | g | Refresh current view |
 | Ctrl-U / Ctrl-G | Clear / cancel prompt |
-| ? / q | Help / return to groups or quit |
+| ? | Show or hide all shortcuts |
+| q | Return to groups or quit |
+
+The bottom row shows the most useful shortcuts. **?** expands it to all of them
+for the current view. They stay visible while you work and change with the
+view. Press **?** or **Esc** to hide them.
 
 ## HTML reader
 

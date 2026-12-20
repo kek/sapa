@@ -37,7 +37,6 @@ type model struct {
 	help, prefix, busy bool
 	// splash covers the first mail check unless a key is pressed.
 	splash  bool
-	helpTop int
 	status  string
 	prompt  *prompt
 	draft   *draft
@@ -371,15 +370,9 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if m.help {
-		switch k {
-		case "q", "?", "esc", "ctrl+g":
-			m.help = false
-		case "n", " ", "down":
-			m.helpTop = min(m.maxHelp(), m.helpTop+1)
-		case "p", "up":
-			m.helpTop = max(0, m.helpTop-1)
-		}
+	if m.help && (k == "esc" || k == "ctrl+g") {
+		m.help = false
+		m.reflow()
 		return nil
 	}
 	if m.body != "" && (k == "q" || k == "esc") {
@@ -388,8 +381,8 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 	}
 	switch k {
 	case "?":
-		m.help = true
-		m.helpTop = 0
+		m.help = !m.help
+		m.reflow()
 	case "q", "ctrl+c":
 		if m.active != nil {
 			m.active = nil
