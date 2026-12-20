@@ -38,6 +38,7 @@ Summary
 
 Everywhere
   A         choose archive folder
+  s         switch account
   m         compose in $VISUAL or $EDITOR
   g         refresh                 < > first / last row
   q         back or quit            ?   help
@@ -184,24 +185,30 @@ func hints(w int, pairs ...string) string {
 func (m *model) pickerView(lines []string) string {
 	p := m.picker
 	w, h := m.width, m.height
-	title, action := "Choose archive folder", "save"
+	title, action, kind := "Choose archive folder", "save", "folders"
 	switch p.mode {
 	case archiveTo:
 		title, action = "Archive to", "archive"
 	case moveTo:
 		title, action = "Move to mailbox", "move"
+	case switchAccount:
+		title, action, kind = "Switch account", "switch", "accounts"
 	}
-	lines[0] = ribbon(w, "◆ "+title, fmt.Sprintf("%d folders", len(p.folders)), "", mint)
+	lines[0] = ribbon(w, "◆ "+title, fmt.Sprintf("%d %s", len(p.folders), kind), "", mint)
 	lines[1] = keyStyle.Render(" / ") + fit(p.filter+"▏", w-3, false)
 	count := h - 3
 	top := max(0, min(p.index-count/2, len(p.folders)-count))
 	if len(p.folders) == 0 {
-		lines[2] = muted.Render("   No matching folders")
+		lines[2] = muted.Render("   No matching " + kind)
 	}
 	for i := top; i < min(len(p.folders), top+count); i++ {
 		g := p.folders[i]
 		name := g.Name
-		if p.mode != moveTo && g.mailbox() == m.archiveID {
+		checked := p.mode != moveTo && g.mailbox() == m.archiveID
+		if p.mode == switchAccount {
+			checked = g.Name == p.currentAccount
+		}
+		if checked {
 			name += "  ✓"
 		}
 		if i == p.index {
@@ -249,7 +256,7 @@ func (m *model) View() string {
 	if m.onlyUnread {
 		detail = "Unread folders"
 	}
-	hint := hints(w, "↵", "open", "SPC", "unread", "m", "mail", "A", "archive folder", "g", "refresh", "?", "help", "q", "quit")
+	hint := hints(w, "↵", "open", "SPC", "unread", "m", "mail", "A", "archive folder", "s", "account", "g", "refresh", "?", "help", "q", "quit")
 	empty := "  No groups"
 	if m.active != nil {
 		n, index = len(m.entries), m.pos

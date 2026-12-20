@@ -88,6 +88,7 @@ Arrow keys always move the summary cursor independently of the reader.
 | B then m | Pick a mailbox and move the selected message |
 | / | Search with a Himalaya query such as `subject:invoice` or `from:alice is:unread` |
 | [ / ] | Newer / older page |
+| s | Switch account |
 | g | Refresh current view |
 | Ctrl-U / Ctrl-G | Clear / cancel prompt |
 | ? / q | Help / return to groups or quit |
@@ -130,6 +131,13 @@ not fetch bodies or mark messages read.
 Refreshing an unread search starts at the first page.
 Clear the search with **/**, **Ctrl-U**, **Enter**. Attachments are listed by
 name. The terminal pane displays HTML-only mail as text.
+
+## Switching accounts
+
+Press **s** to choose another account from your Himalaya configuration. The
+picker starts on an account you are not using, so with two accounts **s** and
+**Enter** toggle between them. If the new account cannot be reached, you stay
+in the current one. Send or discard an unfinished draft before switching.
 
 ## Moving messages
 

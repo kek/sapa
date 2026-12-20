@@ -75,6 +75,7 @@ const (
 	chooseArchive pickerMode = iota
 	archiveTo
 	moveTo
+	switchAccount
 )
 
 type folderPicker struct {
@@ -82,6 +83,9 @@ type folderPicker struct {
 	index   int
 	filter  string
 	mode    pickerMode
+
+	accounts                       []*group
+	currentAccount, defaultAccount string
 }
 
 func (m *model) openPicker(mode pickerMode) {
@@ -111,7 +115,11 @@ func (m *model) filterFolders(filter string) {
 	p.filter = filter
 	p.index = 0
 	p.folders = nil
-	for _, g := range m.groups {
+	choices := m.groups
+	if p.mode == switchAccount {
+		choices = p.accounts
+	}
+	for _, g := range choices {
 		if p.mode != chooseArchive && g == m.active {
 			continue
 		}
@@ -146,6 +154,9 @@ func (m *model) pickFolder(key tea.KeyMsg) tea.Cmd {
 		}
 		g := p.folders[p.index]
 		m.picker = nil
+		if p.mode == switchAccount {
+			return m.useAccount(g.Name, p)
+		}
 		if p.mode == moveTo {
 			return m.moveMessage(g.mailbox(), false)
 		}

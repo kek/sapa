@@ -117,18 +117,21 @@ func (m *model) checkMail() tea.Cmd {
 	m.counts = nil
 	m.cache = nil
 	return request(m, "Checking mail", m.backend.groups, func(groups []*group) tea.Cmd {
-		sort.SliceStable(groups, func(i, j int) bool {
-			return strings.EqualFold(groups[i].Name, "inbox") && !strings.EqualFold(groups[j].Name, "inbox")
-		})
-		m.groups = groups
-		var err error
-		m.archiveID, err = m.backend.loadArchive()
-		if err != nil {
-			m.status = "Cannot load archive folder: " + err.Error()
-		}
-		m.selectGroup(old)
-		return m.fetchCounts()
+		return m.showGroups(groups, old)
 	})
+}
+func (m *model) showGroups(groups []*group, old *group) tea.Cmd {
+	sort.SliceStable(groups, func(i, j int) bool {
+		return strings.EqualFold(groups[i].Name, "inbox") && !strings.EqualFold(groups[j].Name, "inbox")
+	})
+	m.groups = groups
+	var err error
+	m.archiveID, err = m.backend.loadArchive()
+	if err != nil {
+		m.status = "Cannot load archive folder: " + err.Error()
+	}
+	m.selectGroup(old)
+	return m.fetchCounts()
 }
 func (m *model) load(page int, query string, refresh bool) tea.Cmd {
 	g := m.group()
@@ -406,6 +409,8 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 		}
 	case "A":
 		m.openPicker(chooseArchive)
+	case "s":
+		return m.chooseAccount()
 	case "m":
 		return m.compose(k)
 	case "n", "N", "down", "ctrl+n":
