@@ -29,6 +29,35 @@ func TestCloseReadingPane(t *testing.T) {
 	}
 }
 
+func TestPageKeysStayInMessage(t *testing.T) {
+	m := newModel(himalaya{}, 10)
+	m.busy = false
+	m.active = &group{Name: "inbox"}
+	m.rows = []*envelope{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	m.rebuild("b")
+	m.openID, m.body = "b", strings.Repeat("line\n", 50)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	for _, cursor := range []int{1, 2} { // on the open message, then elsewhere
+		m.pos = cursor
+		for _, tc := range []struct {
+			key  tea.KeyType
+			want int
+		}{{tea.KeyPgDown, m.bottom()}, {tea.KeyPgUp, 0}} {
+			for range 20 {
+				if _, cmd := m.Update(tea.KeyMsg{Type: tc.key}); cmd != nil || m.busy {
+					t.Fatal("page key opened a message")
+				}
+			}
+			if m.offset != tc.want || m.openID != "b" || m.pos != cursor {
+				t.Fatalf("offset %d, want %d; open %s, cursor %d", m.offset, tc.want, m.openID, m.pos)
+			}
+		}
+	}
+	m.pos, m.offset = 1, m.bottom()
+	if press(m, " ") == nil {
+		t.Fatal("space should still read the next message")
+	}
+}
 func TestReadingPaneMaildir(t *testing.T) {
 	for _, tc := range []struct {
 		name, query string

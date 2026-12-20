@@ -474,10 +474,11 @@ func (m *model) summaryKey(k string) tea.Cmd {
 	case "enter", "ctrl+j":
 		return m.read()
 	case " ", "pgdown":
-		if m.body == "" || r.ID != m.openID {
+		// Only Space moves on to another message.
+		if m.body == "" || k == " " && r.ID != m.openID {
 			return m.read()
 		}
-		if m.offset >= m.bottom() {
+		if k == " " && m.offset >= m.bottom() {
 			return m.navigate(1, "n")
 		}
 		m.offset = min(m.bottom(), m.offset+step)
