@@ -486,6 +486,8 @@ func (m *model) summaryKey(k string) tea.Cmd {
 		m.offset = max(0, m.offset-step)
 	case "H":
 		return m.openHTML(launchViewer)
+	case "f":
+		return m.findSender()
 	case "v":
 		return m.toggleLayout(allHeaders)
 	case "V":

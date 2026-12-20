@@ -72,6 +72,11 @@ With the reading pane open, **n**, **p**, **N** and **P** open the destination
 message at the top. With the pane closed, they only move the selection.
 Arrow keys always move the summary cursor independently of the reader.
 
+**f** lists all mail from the sender of the displayed or selected message. It
+searches the folder that holds all mail if the server has one, as Gmail does.
+Otherwise it searches the current folder only. **L** shows the whole folder
+again and **q** returns to the folder list.
+
 **v** expands the headers above the article and **V** shows the raw source. Both
 show headers exactly as sent, without decoding. With the pane closed, they open
 the selected message and mark it read. The raw view stops after 1 MB.
@@ -93,6 +98,7 @@ the selected message and mark it read. The raw view stops after 1 MB.
 | a / A | Archive the selected message / choose the archive folder |
 | B then m | Pick a mailbox and move the selected message |
 | / | Search with a Himalaya query such as `subject:invoice` or `from:alice is:unread` |
+| f | Find all mail from this sender |
 | [ / ] | Newer / older page |
 | s | Switch account |
 | g | Refresh current view |

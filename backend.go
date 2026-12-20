@@ -18,8 +18,8 @@ import (
 
 type himalaya struct{ account, config string }
 type group struct {
-	ID, Name      string
-	Unread, Total *int
+	ID, Name, Role string
+	Unread, Total  *int
 }
 
 func (g *group) mailbox() string {
