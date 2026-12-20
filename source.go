@@ -41,20 +41,7 @@ func headerBlock(raw string) string {
 // opens the selected message first.
 func (m *model) toggleLayout(l layout) tea.Cmd {
 	if m.body == "" {
-		read := m.read()
-		if read == nil {
-			return m.showLayout(l)
-		}
-		return func() tea.Msg {
-			msg := read()
-			if done, ok := msg.(completed); ok {
-				return completed(func() tea.Cmd {
-					done()
-					return m.showLayout(l)
-				})
-			}
-			return msg
-		}
+		return andThen(m.read(), func() tea.Cmd { return m.showLayout(l) })
 	}
 	if m.layout == l {
 		l = article

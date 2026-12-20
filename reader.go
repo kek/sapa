@@ -8,7 +8,7 @@ import (
 
 // The summary cursor can move independently of the displayed article.
 func (m *model) openPosition() int {
-	return slices.IndexFunc(m.entries, func(e entry) bool { return e.ID == m.openID })
+	return m.position(m.openID)
 }
 
 // Capture the successor before removing a parent can reorder the thread.

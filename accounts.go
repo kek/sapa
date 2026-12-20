@@ -62,6 +62,7 @@ func (m *model) useAccount(name string, p *folderPicker) tea.Cmd {
 	}
 	return request(m, "Switching to "+name, next.groups, func(groups []*group) tea.Cmd {
 		m.backend = next
+		m.resuming = nil
 		m.active = nil
 		m.summary = summary{}
 		m.entries = nil

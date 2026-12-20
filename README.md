@@ -46,6 +46,12 @@ The interface respects `NO_COLOR`. If your shell sets it, run `env -u NO_COLOR .
 
 A splash screen covers the first mail check. Press any key to skip it.
 
+sapa continues where you left off: the same account, folder, search and selected
+message, with the message open if it was. Quitting with several presses of **q**
+counts as leaving from where you pressed the first one. Use `-a` to start in
+another account. The place is saved on exit under `~/.local/state/sapa/`, or
+`$XDG_STATE_HOME/sapa/` if set. It holds message IDs and the search, but no mail.
+
 You can open folders while sapa fetches unread counts in the background.
 On IMAP this avoids waiting for a separate count request per folder.
 Reopening a folder within a minute reuses its first page in memory. All-mail

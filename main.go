@@ -4,10 +4,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -51,6 +53,8 @@ type model struct {
 	fetching, maxFetching int
 	marks                 sync.WaitGroup
 	background            []tea.Cmd
+
+	resuming, leaving *place
 }
 
 func newModel(h himalaya, size int) *model {
@@ -119,7 +123,12 @@ func (m *model) checkMail() tea.Cmd {
 	m.counts = nil
 	m.cache = nil
 	return request(m, "Checking mail", m.backend.groups, func(groups []*group) tea.Cmd {
-		return m.showGroups(groups, old)
+		counts := m.showGroups(groups, old)
+		if p := m.resuming; p != nil {
+			m.resuming = nil
+			return tea.Batch(counts, m.resumePlace(p))
+		}
+		return counts
 	})
 }
 func (m *model) showGroups(groups []*group, old *group) tea.Cmd {
@@ -347,11 +356,14 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			m.pending = append(m.pending, msg)
 		}
 	case completed:
+		splash := m.splash
 		m.busy = false
 		m.splash = false
 		m.status = ""
 		if cmd := msg(); cmd != nil {
 			if m.busy {
+				// Go straight to the saved place, not by way of the folders.
+				m.splash = splash && m.active == nil
 				return cmd
 			}
 			background = cmd
@@ -394,6 +406,7 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
+	m.noteLeaving(k)
 	if m.help && (k == "esc" || k == "ctrl+g") {
 		m.help = false
 		m.reflow()
@@ -588,9 +601,28 @@ func main() {
 	m := newModel(h, size)
 	m.splash = true
 	m.maxFetching = parallelFetches
-	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
+	saved, err := loadPlace(h.config)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Cannot load your last place:", err)
+	}
+	m.resume(saved)
+	program := tea.NewProgram(m, tea.WithAltScreen())
+	// Closing the terminal window should keep the place too.
+	hangup := make(chan os.Signal, 1)
+	signal.Notify(hangup, syscall.SIGHUP)
+	go func() {
+		<-hangup
+		program.Quit()
+	}()
+	_, err = program.Run()
+	if p := m.exitPlace(); p != nil {
+		if err := savePlace(h.config, p); err != nil {
+			fmt.Fprintln(os.Stderr, "Cannot save your place:", err)
+		}
+	}
+	m.finishMarks()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	m.finishMarks()
 }

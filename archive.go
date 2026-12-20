@@ -19,14 +19,17 @@ func (h himalaya) archivePath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	paths := filepath.SplitList(h.config)
+	key := sha256.Sum256([]byte(h.account + "\x00" + absConfig(h.config)))
+	return filepath.Join(root, "sapa", fmt.Sprintf("archive-%x.json", key[:16])), nil
+}
+func absConfig(config string) string {
+	paths := filepath.SplitList(config)
 	for i, path := range paths {
 		if abs, err := filepath.Abs(path); err == nil {
 			paths[i] = abs
 		}
 	}
-	key := sha256.Sum256([]byte(h.account + "\x00" + strings.Join(paths, "\x00")))
-	return filepath.Join(root, "sapa", fmt.Sprintf("archive-%x.json", key[:16])), nil
+	return strings.Join(paths, "\x00")
 }
 func (h himalaya) loadArchive() (string, error) {
 	path, err := h.archivePath()
@@ -49,16 +52,21 @@ func (h himalaya) saveArchive(id string) error {
 	if err != nil {
 		return err
 	}
+	return writeJSON(path, id)
+}
+
+// writeJSON replaces the file in one step, so a crash cannot leave half of it.
+func writeJSON(path string, value any) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, ".archive-*")
+	f, err := os.CreateTemp(dir, ".new-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(id)
+	err = json.NewEncoder(f).Encode(value)
 	closeErr := f.Close()
 	if err != nil {
 		return err
