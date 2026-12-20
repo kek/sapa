@@ -30,11 +30,19 @@ func (m *model) shortcuts() []shortcut {
 	if m.threaded {
 		threads = "flat list"
 	}
+	headers, raw := "all headers", "raw source"
+	switch m.layout {
+	case allHeaders:
+		headers = "article"
+	case rawSource:
+		raw = "article"
+	}
 	common := []shortcut{
 		{"d", "mark read"}, {"u", "mark unread"}, {"!", "flag"}, {"B m", "move to folder"},
 		{"A", "archive folder"}, {"/", "search"}, {"[/]", "newer/older page"},
 		{"TAB", "fold thread"}, {"t", threads}, {"L", "all mail"},
 		{"</>", "first/last"}, {"s", "account"}, {"g", "refresh"},
+		{"v", headers}, {"V", raw},
 	}
 	if m.body == "" {
 		return append([]shortcut{

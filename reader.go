@@ -21,6 +21,7 @@ func (m *model) afterArchive(pos int) tea.Cmd {
 	removed := m.openID
 	// Keep the split layout while loading, without showing archived mail.
 	m.openID, m.title, m.body = "", "", "Loading next message…"
+	m.layout, m.raw = article, ""
 	m.offset = 0
 	m.reflow()
 	drop := func(e *envelope) bool { return e.ID == removed }

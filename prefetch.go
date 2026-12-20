@@ -124,6 +124,7 @@ func (m *model) readAt(pos int) tea.Cmd {
 	show := func(msg *message) {
 		m.pos = pos
 		m.opened = msg
+		m.layout, m.raw = article, ""
 		m.body = msg.article()
 		m.title = r.title()
 		m.openID = r.ID

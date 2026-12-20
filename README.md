@@ -72,6 +72,10 @@ With the reading pane open, **n**, **p**, **N** and **P** open the destination
 message at the top. With the pane closed, they only move the selection.
 Arrow keys always move the summary cursor independently of the reader.
 
+**v** shows all headers and **V** the raw source of the displayed message, both
+exactly as sent, without decoding. With the pane closed, they open the selected
+message and mark it read. The raw view stops after 1 MB.
+
 | Keys | Action |
 | --- | --- |
 | n / p | Next / previous unread group or article |
@@ -80,6 +84,7 @@ Arrow keys always move the summary cursor independently of the reader.
 | l / L | Toggle unread and all mail / show all mail in the current folder |
 | Enter | Open the selected message |
 | H | Open a separate HTML window |
+| v / V | Show all headers / the raw source; press again for the article |
 | Esc, q or h | Close the reading pane and stay in the summary |
 | b or Backspace | Page up in article |
 | Tab / t | Fold a thread / switch between threaded and flat lists |

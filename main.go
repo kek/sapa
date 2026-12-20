@@ -31,6 +31,8 @@ type model struct {
 	folded              map[string]bool
 	body, openID, title string
 	opened              *message
+	layout              layout
+	raw                 string
 	lines               []string
 	offset              int
 
@@ -180,6 +182,7 @@ func (m *model) showSummary(g *group, s summary, keep string) {
 func (m *model) hide() {
 	m.body, m.openID, m.title = "", "", ""
 	m.opened = nil
+	m.layout, m.raw = article, ""
 	m.lines = nil
 	m.offset = 0
 }
@@ -482,6 +485,10 @@ func (m *model) summaryKey(k string) tea.Cmd {
 		m.offset = max(0, m.offset-step)
 	case "H":
 		return m.openHTML(launchViewer)
+	case "v":
+		return m.toggleLayout(allHeaders)
+	case "V":
+		return m.toggleLayout(rawSource)
 	case "h":
 		m.hide()
 	case "d", "u", "!":

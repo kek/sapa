@@ -285,7 +285,7 @@ func (m *model) View() string {
 		if m.offset < m.bottom() {
 			progress = fmt.Sprintf("%d%%", 100*m.offset/m.bottom())
 		}
-		lines[h-1-len(footer)] = ribbon(w, "Article", m.title, progress, violet)
+		lines[h-1-len(footer)] = ribbon(w, m.layout.String(), m.title, progress, violet)
 	}
 	copy(lines[h-len(footer):], footer)
 	if p := m.prompt; p != nil {
