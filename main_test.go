@@ -44,6 +44,35 @@ func TestArticle(t *testing.T) {
 		t.Fatal(lines)
 	}
 }
+func TestPlainHTML(t *testing.T) {
+	for src, want := range map[string]string{
+		"<div>\n  <div>\n    One\n   two </div></div>\n\n\n<p>Three</p>": "One two\n\nThree",
+		"a<br>b<br><br><br><br>c": "a\nb\n\nc",
+		"<table><tr><td>A</td><td>1</td></tr><tr><td>B</td></tr></table>": "A 1\nB",
+		"<b>bold</b>er, <i>not</i> split":                                 "bolder, not split",
+		"x<pre>a\n\n  b</pre>y":                                           "x\n\na\n\n  b\n\ny",
+		"Hi&nbsp;&#847; &zwnj;&nbsp;&#8203; &shy; you":                    "Hi you",
+		"\u0645\u06cc\u200c\u062e\u0648":                                  "\u0645\u06cc\u200c\u062e\u0648",
+		"<ul><li>a</li><li>b</li></ul>":                                   "a\nb",
+	} {
+		if got := plainHTML(src); got != want {
+			t.Errorf("%q: got %q, want %q", src, got, want)
+		}
+	}
+}
+func TestPageInPlainText(t *testing.T) {
+	page := "Intro\n\n<!DOCTYPE html><HTML lang=en><body><p>Markup</p></body></HTML>"
+	for _, tc := range []struct{ text, html, want string }{
+		{page, "<p>Readable</p>", "Readable"},
+		{page, "", page},            // nothing better to show
+		{page, "<img src=x>", page}, // no text in the HTML
+		{"Use the <html> tag", "<p>No</p>", "Use the <html> tag"},
+	} {
+		if got := (message{Text: tc.text, HTML: tc.html}).article(); !strings.HasSuffix(got, "\n\n"+tc.want) {
+			t.Errorf("want %q, got %q", tc.want, got)
+		}
+	}
+}
 func TestUnreadPages(t *testing.T) {
 	var rows []*envelope
 	for i := range 5 {

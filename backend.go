@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"golang.org/x/net/html"
 )
@@ -228,10 +229,47 @@ func addresses(items []address, short bool) string {
 	}
 	return strings.Join(names, ", ")
 }
+
+// htmlText collapses white space as a browser does, with at most one blank
+// line between blocks.
+type htmlText struct {
+	strings.Builder
+	space  bool
+	breaks int
+}
+
+func (t *htmlText) newline(n int) { t.breaks = max(t.breaks, n) }
+func (t *htmlText) write(s string, pre bool) {
+	for _, r := range s {
+		switch {
+		case pre && r == '\n':
+			t.breaks++
+			t.space = false
+			continue
+		case unicode.IsSpace(r) && !pre:
+			t.space = true
+			continue
+		case r == '\u034f' || r == '\u00ad' || r == '\u200b' || r == '\ufeff':
+			// Invisible filler, common in newsletter previews.
+			continue
+		case r == '\u200c' && (t.space || t.breaks > 0):
+			continue // filler here, but meaningful inside words
+		}
+		if t.Len() > 0 {
+			if t.breaks > 0 {
+				t.WriteString(strings.Repeat("\n", t.breaks))
+			} else if t.space {
+				t.WriteByte(' ')
+			}
+		}
+		t.space, t.breaks = false, 0
+		t.WriteRune(r)
+	}
+}
 func plainHTML(src string) string {
 	z := html.NewTokenizer(strings.NewReader(src))
-	var out strings.Builder
-	hidden := 0
+	var out htmlText
+	hidden, pre := 0, 0
 	for {
 		kind := z.Next()
 		switch kind {
@@ -239,24 +277,41 @@ func plainHTML(src string) string {
 			return strings.TrimSpace(out.String())
 		case html.TextToken:
 			if hidden == 0 {
-				out.Write(z.Text())
+				out.write(string(z.Text()), pre > 0)
 			}
 		case html.StartTagToken, html.SelfClosingTagToken, html.EndTagToken:
-			tag, _ := z.TagName()
-			switch string(tag) {
-			case "head", "script", "style":
-				if kind == html.EndTagToken {
-					hidden = max(0, hidden-1)
-				} else if kind == html.StartTagToken {
-					hidden++
-				}
-			case "br", "p", "div", "li", "tr", "h1", "h2", "blockquote":
-				if kind != html.EndTagToken {
-					out.WriteByte('\n')
-				}
+			name, _ := z.TagName()
+			step := 0
+			switch kind {
+			case html.StartTagToken:
+				step = 1
+			case html.EndTagToken:
+				step = -1
+			}
+			switch string(name) {
+			case "head", "script", "style", "title":
+				hidden = max(0, hidden+step)
+			case "pre":
+				pre = max(0, pre+step)
+				out.newline(2)
+			case "br":
+				out.breaks = min(2, out.breaks+1)
+			case "p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "table":
+				out.newline(2)
+			case "div", "li", "tr", "hr":
+				out.newline(1)
+			case "td", "th":
+				out.space = true
 			}
 		}
 	}
+}
+
+// Some newsletters put their whole HTML page in the plain-text part.
+func containsPage(text string) bool {
+	text = strings.ToLower(text)
+	start := strings.Index(text, "<html")
+	return start >= 0 && strings.Contains(text[start:], "</html>")
 }
 func (msg message) article() string {
 	h := msg.Headers
@@ -272,8 +327,10 @@ func (msg message) article() string {
 		}
 	}
 	body := msg.Text
-	if body == "" {
-		body = plainHTML(msg.HTML)
+	if body == "" || msg.HTML != "" && containsPage(body) {
+		if text := plainHTML(msg.HTML); text != "" {
+			body = text
+		}
 	}
 	if body == "" {
 		body = "(no text)"
