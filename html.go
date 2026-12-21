@@ -17,7 +17,8 @@ import (
 
 // Use the displayed message in split view, even if the cursor moved.
 // Only mark a newly opened message seen after the viewer has loaded it.
-func (m *model) openHTML(show func(*message) error) tea.Cmd {
+// Without remote, the window loads nothing from the network.
+func (m *model) openHTML(show func(*message) error, remote bool) tea.Cmd {
 	row, box := m.current(), m.active.mailbox()
 	markSeen := m.body == "" && !row.seen
 	id := row.ID
@@ -35,6 +36,17 @@ func (m *model) openHTML(show func(*message) error) tea.Cmd {
 			}
 			msg = fetched
 		}
+		// The cached message is shared with other goroutines.
+		copied := *msg
+		copied.remote = remote
+		if hasInlineImages(msg.HTML) {
+			raw, err := m.backend.fetchRaw(box, id)
+			if err != nil {
+				return err
+			}
+			copied.inline = inlineImages(raw)
+		}
+		msg = &copied
 		if err := show(msg); err != nil {
 			return err
 		}
@@ -61,6 +73,9 @@ func launchViewer(msg *message) error {
 		return err
 	}
 	cmd := exec.Command(exe, "--html-viewer")
+	if gioModules != "" {
+		cmd.Env = append(os.Environ(), "GIO_EXTRA_MODULES="+strings.Trim(gioModules+":"+os.Getenv("GIO_EXTRA_MODULES"), ":"))
+	}
 	cmd.Stdin = strings.NewReader(msg.document())
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -91,7 +106,7 @@ func launchViewer(msg *message) error {
 }
 
 const pageStart = `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src {images}; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <style>
 body{margin:0;background:#f4f4fa;color:#242337;font:16px/1.55 system-ui,sans-serif}
@@ -105,21 +120,27 @@ img{max-width:100%}pre{white-space:pre-wrap} a{color:#5444c8}
 
 func (msg message) document() string {
 	var out strings.Builder
-	out.WriteString(pageStart)
+	sources := "data:"
+	if msg.remote {
+		sources += " https: http:"
+	}
+	out.WriteString(strings.Replace(pageStart, "{images}", sources, 1))
 	h := msg.Headers
 	fmt.Fprintf(&out, "<h1>%s</h1><strong>%s</strong><div>%s</div>", html.EscapeString(h.Subject), html.EscapeString(addresses(h.From, false)), html.EscapeString(h.Date))
 	out.WriteString("</header><article>")
 	if strings.TrimSpace(msg.HTML) == "" {
 		out.WriteString("<pre>" + html.EscapeString(msg.Text) + "</pre>")
 	} else {
-		renderMail(&out, strings.NewReader(msg.HTML))
+		renderMail(&out, strings.NewReader(msg.HTML), msg.inline, msg.remote)
 	}
 	out.WriteString("</article></main></body></html>")
 	return out.String()
 }
 
 // Rebuild passive markup only. CSP also blocks external CSS resources.
-func renderMail(out io.Writer, src io.Reader) {
+// With remote, images on the web load, except tracking pixels; inline holds
+// the message's own images by Content-ID.
+func renderMail(out io.Writer, src io.Reader, inline map[string]string, remote bool) {
 	doc, err := xhtml.Parse(src)
 	if err != nil {
 		return
@@ -138,7 +159,12 @@ func renderMail(out io.Writer, src io.Reader) {
 			switch n.Data {
 			case "head", "script", "style", "iframe", "object", "embed", "template", "noscript", "textarea", "select", "button", "audio", "video":
 				return
-			case "p", "br", "hr", "img", "a", "div", "section", "span", "b", "strong", "em", "i", "u", "s", "del", "pre", "code", "blockquote", "ol", "ul", "li", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "small", "sub", "sup", "center", "font", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "address", "figure", "figcaption":
+			case "img":
+				if trackingPixel(n) {
+					return
+				}
+				fallthrough
+			case "p", "br", "hr", "a", "div", "section", "span", "b", "strong", "em", "i", "u", "s", "del", "pre", "code", "blockquote", "ol", "ul", "li", "dl", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "small", "sub", "sup", "center", "font", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "address", "figure", "figcaption":
 				tag = n.Data
 				fmt.Fprint(out, "<", tag)
 				for _, a := range n.Attr {
@@ -148,7 +174,10 @@ func renderMail(out io.Writer, src io.Reader) {
 					switch a.Key {
 					case "style", "dir", "lang", "alt", "title", "align", "valign", "width", "height", "bgcolor", "color", "face", "size", "colspan", "rowspan", "border", "cellspacing", "cellpadding":
 					case "src":
-						if tag != "img" || !strings.HasPrefix(strings.ToLower(a.Val), "data:image/") {
+						if tag != "img" {
+							continue
+						}
+						if a.Val = imageSource(a.Val, inline, remote); a.Val == "" {
 							continue
 						}
 					case "href":

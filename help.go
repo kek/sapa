@@ -42,7 +42,7 @@ func (m *model) shortcuts() []shortcut {
 		{"A", "archive folder"}, {"/", "search"}, {"f", "mail from sender"}, {"[/]", "newer/older page"},
 		{"TAB", "fold thread"}, {"t", threads}, {"L", "all mail"},
 		{"</>", "first/last"}, {"s", "account"}, {"g", "refresh"},
-		{"v", headers}, {"V", raw},
+		{"v", headers}, {"V", raw}, {"H", "HTML, no web images"},
 	}
 	if m.body == "" {
 		var search []shortcut

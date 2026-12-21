@@ -15,7 +15,7 @@ func TestHTMLDocument(t *testing.T) {
  <body><script>alert(1)</script><iframe src="https://bad.example"></iframe>
  <p style="color:teal" onclick="alert(1)">A &amp; B</p>
  <a href="javascript:alert(1)">bad</a><a href="https://example.org/">good</a>
- <img src="https://bad.example" srcset="https://bad.example" onerror="bad()">
+ <img src="javascript:bad()" srcset="https://bad.example" onerror="bad()">
  <form action="https://bad.example"><input></form></body></html>`, Text: "plain fallback"}
 	msg.Headers.Subject = "Hello <img>"
 	out := msg.document()
@@ -56,14 +56,14 @@ func TestHTMLMaildir(t *testing.T) {
 			_, cmd = m.Update(cmd())
 		}
 	}
-	run(m.openHTML(func(*message) error { return errors.New("viewer unavailable") }))
+	run(m.openHTML(func(*message) error { return errors.New("viewer unavailable") }, true))
 	unread, err := h.list("inbox", 1, 10, unreadQuery)
 	if err != nil || len(unread) != 1 || m.current().seen {
 		t.Fatalf("failure marked message read: %v", err)
 	}
 	var shown *message
 	show := func(msg *message) error { shown = msg; return nil }
-	run(m.openHTML(show))
+	run(m.openHTML(show, true))
 	if shown == nil || !strings.Contains(shown.document(), "Team sync") || !m.current().seen || m.body != "" {
 		t.Fatalf("HTML failed: %s", m.status)
 	}
@@ -77,8 +77,8 @@ func TestHTMLMaildir(t *testing.T) {
 	}
 	m.entries = append(m.entries, entry{envelope: &envelope{ID: "other"}})
 	m.pos = 1
-	run(m.openHTML(show))
-	if shown != m.opened || m.current().seen || m.openID != "1234" {
+	run(m.openHTML(show, true))
+	if shown.HTML != m.opened.HTML || !shown.remote || m.current().seen || m.openID != "1234" {
 		t.Fatal("viewer did not reuse open message")
 	}
 }

@@ -53,6 +53,10 @@ type message struct {
 	}
 	Text, HTML string
 	Parts      []struct{ Filename string }
+	// inline maps Content-IDs to data URIs for the HTML window.
+	inline map[string]string
+	// remote lets the HTML window load images from the web.
+	remote bool
 }
 
 // Himalaya exits 3 when it acted on only part of a request. Its output is

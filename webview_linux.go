@@ -102,8 +102,12 @@ import (
 	"unsafe"
 )
 
-// Nix builds can supply the store path with -ldflags -X.
-var webkitLibrary = "libwebkit2gtk-4.1.so.0"
+// Nix builds can supply store paths with -ldflags -X.
+var (
+	webkitLibrary = "libwebkit2gtk-4.1.so.0"
+	// Holds glib-networking, without which https images fail to load.
+	gioModules = ""
+)
 
 func runViewer() error {
 	runtime.LockOSThread()

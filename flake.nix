@@ -25,9 +25,12 @@
         lib.genAttrs systems (
           system: f nixpkgs.legacyPackages.${system} himalaya.packages.${system}.default
         );
-      # Where to find WebKitGTK, which NixOS has no system-wide path for.
-      webkitFlag =
-        pkgs: "-X=main.webkitLibrary=${lib.getLib pkgs.webkitgtk_4_1}/lib/libwebkit2gtk-4.1.so.0";
+      # Where to find WebKitGTK and the GIO TLS module it needs for https
+      # images, which NixOS has no system-wide paths for.
+      webkitFlags = pkgs: [
+        "-X=main.webkitLibrary=${lib.getLib pkgs.webkitgtk_4_1}/lib/libwebkit2gtk-4.1.so.0"
+        "-X=main.gioModules=${pkgs.glib-networking}/lib/gio/modules"
+      ];
     in
     {
       packages = eachSystem (pkgs: himalayaCli: {
@@ -45,7 +48,7 @@
           # Update after changing go.mod: set to lib.fakeHash and build.
           vendorHash = "sha256-ufW6az8kUUDA7LjByKspHXhixF1BTJv0fhxB+eyuRdg=";
 
-          ldflags = lib.optional pkgs.stdenv.hostPlatform.isLinux (webkitFlag pkgs);
+          ldflags = lib.optionals pkgs.stdenv.hostPlatform.isLinux (webkitFlags pkgs);
           nativeBuildInputs = [ pkgs.makeWrapper ];
           nativeCheckInputs = [ himalayaCli ];
           # Use the tested himalaya even if PATH has another version.
@@ -68,7 +71,7 @@
             himalayaCli
           ];
           # Lets go run and go build open HTML mail too.
-          GOFLAGS = lib.optionalString pkgs.stdenv.hostPlatform.isLinux "-ldflags=${webkitFlag pkgs}";
+          GOFLAGS = lib.optionalString pkgs.stdenv.hostPlatform.isLinux "'-ldflags=${toString (webkitFlags pkgs)}'";
         };
       });
     };

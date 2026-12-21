@@ -99,6 +99,7 @@ the selected message and mark it read. The raw view stops after 1 MB.
 | l / L | Toggle unread and all mail / show all mail, within the current folder or search |
 | Enter | Open the selected message |
 | h | Open a separate HTML window; **q** or **Esc** closes it |
+| H | Open the HTML window without loading images from the web |
 | v / V | Show all headers / the raw source; press again for the article |
 | Esc or q | Close the reading pane and stay in the summary |
 | PgDn / PgUp | Page through the displayed article, or through the summary if none is open |
@@ -129,14 +130,19 @@ displayed message without fetching it again. Opening a message from the
 summary marks it read once the window loads. Plain-text mail works too.
 Press **q** or **Esc** in the window to close it.
 
-The viewer disables JavaScript and blocks remote images and stylesheets.
-It keeps basic formatting and inline styles. Embedded attachment images
-(`cid:`) and document-level stylesheets are omitted. Clicking an HTTP or
-HTTPS link opens it in your default browser.
+The viewer disables JavaScript and remote stylesheets. It keeps basic
+formatting and inline styles; document-level stylesheets are omitted.
+Images attached to the message (`cid:`) are shown. With **h**, images from
+the web load too, except tracking pixels (images 2 pixels or smaller, or
+hidden). Other web images, including background images, can still tell the
+sender that you opened the mail. **H** opens the window without loading
+anything from the web. Clicking an HTTP
+or HTTPS link opens it in your default browser.
 
 HTML viewing requires Linux, a graphical session, a cgo-enabled build and
 WebKitGTK 4.1 (`libwebkit2gtk-4.1.so.0`). The terminal UI works without
-WebKitGTK. The Nix package includes it.
+WebKitGTK. Images over HTTPS also need glib-networking. The Nix package
+includes both.
 
 ## Threads
 

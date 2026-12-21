@@ -532,8 +532,8 @@ func (m *model) summaryKey(k string) tea.Cmd {
 		m.offset = min(m.bottom(), m.offset+step)
 	case "b", "backspace", "ctrl+h", "pgup":
 		m.offset = max(0, m.offset-step)
-	case "h":
-		return m.openHTML(launchViewer)
+	case "h", "H":
+		return m.openHTML(launchViewer, k == "h")
 	case "f":
 		return m.findSender()
 	case "v":
