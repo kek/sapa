@@ -32,6 +32,7 @@ type model struct {
 	pos                 int
 	threaded            bool
 	folded              map[string]bool
+	marked              map[string]bool
 	body, openID, title string
 	opened              *message
 	layout              layout
@@ -58,7 +59,7 @@ type model struct {
 }
 
 func newModel(h himalaya, size int) *model {
-	return &model{backend: h, size: size, threaded: true, folded: map[string]bool{}, busy: true, status: "Checking mail…"}
+	return &model{backend: h, size: size, threaded: true, folded: map[string]bool{}, marked: map[string]bool{}, busy: true, status: "Checking mail…"}
 }
 func (m *model) visible() []*group {
 	if !m.onlyUnread {
@@ -184,6 +185,9 @@ func (m *model) load(page int, query string, refresh bool) tea.Cmd {
 }
 func (m *model) showSummary(g *group, s summary, keep string) {
 	m.noteOrigin(s)
+	if g != m.active {
+		clear(m.marked)
+	}
 	m.active = g
 	m.summary = s
 	clear(m.folded)
@@ -219,21 +223,30 @@ func (m *model) setSeen(g *group, r *envelope, on bool) {
 }
 func (m *model) read() tea.Cmd { return m.readAt(m.pos) }
 
+// mark acts on the marked rows, if any, or else on the selected one.
 func (m *model) mark(k string) tea.Cmd {
-	r := m.current()
-	box := m.active.mailbox()
+	rows := m.markedRows()
+	batch := len(rows) > 0
+	if !batch {
+		rows = []*envelope{m.current()}
+	}
+	box, list := m.active.mailbox(), idsOf(rows)
 	name, on := "seen", k == "d"
 	if k == "!" {
-		name, on = "flagged", !r.flagged
+		// Flag them all unless all are flagged already.
+		name, on = "flagged", slices.ContainsFunc(rows, func(r *envelope) bool { return !r.flagged })
 	}
-	return m.change("Updating flags", func() error { return m.backend.flag(box, r.ID, name, on) }, func() tea.Cmd {
-		if name == "seen" {
-			m.seen(r, on)
-		} else {
-			m.changed(m.active, r)
-			r.flagged = on
+	return m.change("Updating flags", func() error { return m.backend.flagMany(box, list, name, on) }, func() tea.Cmd {
+		for _, r := range rows {
+			if name == "seen" {
+				m.seen(r, on)
+			} else {
+				m.changed(m.active, r)
+				r.flagged = on
+			}
 		}
-		if k == "d" {
+		m.unmark(rows)
+		if k == "d" && !batch {
 			m.pos = min(m.pos+1, len(m.entries)-1)
 		}
 		return nil
@@ -242,6 +255,9 @@ func (m *model) mark(k string) tea.Cmd {
 func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 	if target == "" {
 		return nil
+	}
+	if rows := m.markedRows(); len(rows) > 0 {
+		return m.moveMarked(rows, target, archive)
 	}
 	reading := archive && m.body != ""
 	pos := m.pos
@@ -274,13 +290,7 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 		work = func() error { return m.backend.moveCopies(box, r, boxes, target) }
 	}
 	return m.change(label, work, func() tea.Cmd {
-		for _, g := range m.groups {
-			if g == m.active || g.Name == target || g.mailbox() == target || slices.Contains(sources, g) {
-				m.changed(g, nil)
-				g.Unread = nil
-				g.Total = nil
-			}
-		}
+		m.movedOut(target, sources)
 		if reading {
 			return m.afterArchive(pos)
 		}
@@ -542,6 +552,10 @@ func (m *model) summaryKey(k string) tea.Cmd {
 		return m.toggleLayout(rawSource)
 	case "d", "u", "!":
 		return m.mark(k)
+	case ".":
+		m.toggleMark()
+	case ":":
+		m.markAll()
 	case "t", "tab":
 		if k == "t" {
 			m.threaded = !m.threaded

@@ -229,10 +229,11 @@ func (m *model) View() string {
 	}
 	for i := top; i < min(n, top+count); i++ {
 		var line string
-		var unread bool
+		var unread, marked bool
 		if m.active != nil {
 			e := m.entries[i]
 			line = e.line(w, m.folded[e.ID])
+			marked = m.marked[e.ID]
 			unread = !e.seen || (m.folded[e.ID] && e.unread > 0)
 		} else {
 			g := groups[i]
@@ -243,18 +244,31 @@ func (m *model) View() string {
 			unread = g.Unread != nil && *g.Unread != 0
 		}
 		y := 1 + i - top
+		cursor, mark := " ", " "
+		if i == index {
+			cursor = "▸"
+		}
+		if marked {
+			mark = "*"
+		}
+		line = " " + cursor + mark + line
 		switch {
 		case i == index:
-			lines[y] = selected.Render(fit(" ▸ "+line, w, true))
+			lines[y] = selected.Render(fit(line, w, true))
+		case marked:
+			lines[y] = notice.Render(fit(line, w, false))
 		case unread:
-			lines[y] = accent.Render(fit("   "+line, w, false))
+			lines[y] = accent.Render(fit(line, w, false))
 		default:
-			lines[y] = fit("   "+line, w, false)
+			lines[y] = fit(line, w, false)
 		}
 	}
 	info := fmt.Sprintf("%d/%d", min(index+1, n), n)
 	if m.active != nil {
 		info += fmt.Sprintf("   page %d", m.page)
+		if n := len(m.marked); n > 0 {
+			info += fmt.Sprintf("   %d marked", n)
+		}
 	}
 	threadMode := ""
 	if m.active != nil {

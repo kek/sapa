@@ -181,15 +181,21 @@ func (h himalaya) fetchMessage(box, id string, seen bool) (*message, error) {
 	return &msg, nil
 }
 func (h himalaya) flag(box, id, name string, on bool) error {
+	return h.flagMany(box, []string{id}, name, on)
+}
+func (h himalaya) flagMany(box string, ids []string, name string, on bool) error {
 	action := "remove"
 	if on {
 		action = "add"
 	}
-	_, err := h.run(false, nil, "flag", action, "--mailbox="+box, "--flag", name, "--", id)
+	_, err := h.run(false, nil, append([]string{"flag", action, "--mailbox=" + box, "--flag", name, "--"}, ids...)...)
 	return err
 }
 func (h himalaya) move(box, id, target string) error {
-	_, err := h.run(false, nil, "message", "move", "--from="+box, "--to="+target, "--", id)
+	return h.moveMany(box, []string{id}, target)
+}
+func (h himalaya) moveMany(box string, ids []string, target string) error {
+	_, err := h.run(false, nil, append([]string{"message", "move", "--from=" + box, "--to=" + target, "--"}, ids...)...)
 	return err
 }
 func (h himalaya) template(box, id string, all bool) (*draft, error) {
