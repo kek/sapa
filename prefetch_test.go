@@ -127,16 +127,16 @@ func TestMoveWaitsForMark(t *testing.T) {
 	settle(m, m.prefetch())
 	touch(t, dir, "hold")
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	move := m.moveMessage("archive", false)
-	done := make(chan tea.Msg, 1)
-	go func() { done <- move() }()
-	select {
-	case <-done:
+	m.moveMessage("archive", false)
+	if m.busy || len(m.entries) != 0 {
+		t.Fatal("the move should not hold up the keyboard")
+	}
+	time.Sleep(100 * time.Millisecond)
+	if strings.Contains(calls(t, dir), "message move") {
 		t.Fatal("move overtook the mark")
-	case <-time.After(100 * time.Millisecond):
 	}
 	touch(t, dir, "go")
-	<-done
+	m.writes.wait()
 	log := calls(t, dir)
 	marked, moved := strings.Index(log, "end --json flag add"), strings.Index(log, "start --json message move")
 	if marked < 0 || moved < marked {

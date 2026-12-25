@@ -109,9 +109,7 @@ func TestToggleUnread(t *testing.T) {
 	m := newModel(h, 10)
 	run := func(cmd tea.Cmd) {
 		t.Helper()
-		for cmd != nil {
-			_, cmd = m.Update(cmd())
-		}
+		settle(m, cmd)
 		if m.status != "" {
 			t.Fatal(m.status)
 		}

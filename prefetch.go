@@ -2,7 +2,6 @@ package main
 
 import (
 	"slices"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -171,30 +170,14 @@ func (m *model) markSeen(r *envelope) {
 	g, h, box, id := m.active, m.backend, m.active.mailbox(), r.ID
 	m.seen(r, true)
 	result := make(chan error, 1)
-	m.marks.Add(1)
-	go func() {
-		defer m.marks.Done()
-		result <- h.flag(box, id, "seen", true)
-	}()
+	m.edits++
+	m.writes.add(func() { result <- h.flag(box, id, "seen", true) })
 	m.background = append(m.background, func() tea.Msg {
 		if err := <-result; err != nil {
 			return markFailed{g, r, err}
 		}
 		return nil
 	})
-}
-
-// finishMarks gives the last marks time to reach the server on exit.
-func (m *model) finishMarks() {
-	done := make(chan struct{})
-	go func() {
-		m.marks.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-	}
 }
 
 // Update adds background work to whatever the message itself started.

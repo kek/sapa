@@ -108,9 +108,7 @@ func TestThreadedMaildir(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	m := newModel(h, 1)
 	run := func(cmd tea.Cmd) {
-		for cmd != nil {
-			_, cmd = m.Update(cmd())
-		}
+		settle(m, cmd)
 		if m.status != "" {
 			t.Fatal(m.status)
 		}

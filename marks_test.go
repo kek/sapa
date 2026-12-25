@@ -58,9 +58,7 @@ func TestMarkedMaildir(t *testing.T) {
 	m.threaded = false
 	run := func(cmd tea.Cmd) {
 		t.Helper()
-		for cmd != nil {
-			_, cmd = m.Update(cmd())
-		}
+		settle(m, cmd)
 		if m.status != "" {
 			t.Fatal(m.status)
 		}

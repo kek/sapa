@@ -199,10 +199,17 @@ a **\*** and the ribbon shows how many are marked.
 While messages are marked, **d**, **u**, **!**, **a** and **B m** act on all of
 them instead of on the selected message, and then clear their marks. **!**
 flags them all unless all are already flagged, in which case it clears the
-flags. Archiving or moving marked messages closes the reading pane and keeps
-the cursor in the summary. Marks are cleared when you leave the folder.
+flags. Archiving or moving marked messages keeps the cursor in the summary,
+and closes the reading pane if it shows one of them. Marks are cleared when you leave the folder.
 
 ## Archiving
+
+Archiving, moving and marking show on screen at once, and you can carry on
+while they reach the server. They reach it in the order you made them, and
+anything that lists mail waits for them first. If the server refuses a
+change, sapa shows the error and puts the screen right: refused marks are
+undone, and after a failed move the list is fetched again. Quitting waits up
+to five seconds for changes still on their way.
 
 Press **a** on a message. The first time, type part of a folder name to filter
 the list, select with the arrow keys, and press **Enter** to save the folder

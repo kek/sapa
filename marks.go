@@ -3,8 +3,6 @@ package main
 import (
 	"fmt"
 	"slices"
-
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Rows marked with . or : are what the next d, u, !, a or B m acts on,
@@ -94,58 +92,4 @@ func (m *model) movedOut(target string, sources []*group) {
 			g.Total = nil
 		}
 	}
-}
-
-// moveMarked moves the marked messages and stays in the summary.
-func (m *model) moveMarked(rows []*envelope, target string, archive bool) tea.Cmd {
-	label := "Moving "
-	if archive {
-		label = "Archiving "
-	}
-	box, list := m.active.mailbox(), idsOf(rows)
-	work := func() error { return m.backend.moveMany(box, list, target) }
-	var sources []*group
-	if m.allMail() {
-		sources = m.sources()
-		var boxes []string
-		for _, g := range sources {
-			boxes = append(boxes, g.mailbox())
-		}
-		work = func() error {
-			for _, r := range rows {
-				if err := m.backend.moveCopies(box, r, boxes, target); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-	}
-	return m.change(label+plural(len(rows), "message"), work, func() tea.Cmd {
-		m.movedOut(target, sources)
-		m.unmark(rows)
-		moved := func(e *envelope) bool { return slices.Contains(list, e.ID) }
-		keep, pos := "", m.pos
-		if r := m.current(); r != nil && !moved(r) {
-			keep = r.ID
-		}
-		m.hide()
-		if m.allMail() {
-			// The messages are still in this folder, so a fresh list
-			// would bring them back.
-			for _, id := range list {
-				m.forget(id)
-			}
-		} else {
-			m.rows = slices.DeleteFunc(slices.Clone(m.rows), moved)
-			m.pages = nil
-		}
-		m.rebuild(keep)
-		if keep == "" {
-			m.pos = min(pos, max(0, len(m.entries)-1))
-		}
-		if m.allMail() {
-			return nil
-		}
-		return m.load(m.page, m.query, true)
-	})
 }

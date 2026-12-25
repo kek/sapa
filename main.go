@@ -8,8 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"syscall"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -52,8 +52,11 @@ type model struct {
 	bodyOrder []bodyKey
 	// maxFetching is zero in tests that do not want prefetching.
 	fetching, maxFetching int
-	marks                 sync.WaitGroup
-	background            []tea.Cmd
+	writes                writer
+	// edits counts changes made on screen, so a quiet refresh that started
+	// before one can tell that it is stale.
+	edits      int
+	background []tea.Cmd
 
 	resuming, leaving *place
 }
@@ -94,11 +97,11 @@ func (m *model) current() *envelope {
 type completed func() tea.Cmd
 type failure struct{ error }
 
-// request first waits for messages being marked read, so that a move or
-// refresh cannot overtake them.
+// request first waits for changes on their way to the server, so that a
+// listing cannot overtake them.
 func request[T any](m *model, label string, work func() (T, error), apply func(T) tea.Cmd) tea.Cmd {
 	return start(m, label, func() (T, error) {
-		m.marks.Wait()
+		m.writes.wait()
 		return work()
 	}, apply)
 }
@@ -223,43 +226,59 @@ func (m *model) setSeen(g *group, r *envelope, on bool) {
 }
 func (m *model) read() tea.Cmd { return m.readAt(m.pos) }
 
-// mark acts on the marked rows, if any, or else on the selected one.
+// mark acts on the marked rows, if any, or else on the selected one. The
+// screen changes at once, and back again if the server refuses.
 func (m *model) mark(k string) tea.Cmd {
 	rows := m.markedRows()
 	batch := len(rows) > 0
 	if !batch {
 		rows = []*envelope{m.current()}
 	}
-	box, list := m.active.mailbox(), idsOf(rows)
+	g, box, list := m.active, m.active.mailbox(), idsOf(rows)
 	name, on := "seen", k == "d"
 	if k == "!" {
 		// Flag them all unless all are flagged already.
 		name, on = "flagged", slices.ContainsFunc(rows, func(r *envelope) bool { return !r.flagged })
 	}
-	return m.change("Updating flags", func() error { return m.backend.flagMany(box, list, name, on) }, func() tea.Cmd {
-		for _, r := range rows {
-			if name == "seen" {
-				m.seen(r, on)
-			} else {
-				m.changed(m.active, r)
-				r.flagged = on
-			}
+	set := func(r *envelope, on bool) {
+		if name == "seen" {
+			m.setSeen(g, r, on)
+		} else {
+			m.changed(g, r)
+			r.flagged = on
 		}
-		m.unmark(rows)
-		if k == "d" && !batch {
-			m.pos = min(m.pos+1, len(m.entries)-1)
+	}
+	var before []bool
+	for _, r := range rows {
+		before = append(before, r.seen)
+		if name == "flagged" {
+			before[len(before)-1] = r.flagged
 		}
+		set(r, on)
+	}
+	m.unmark(rows)
+	if k == "d" && !batch {
+		m.pos = min(m.pos+1, len(m.entries)-1)
+	}
+	return m.write(func() error { return m.backend.flagMany(box, list, name, on) }, func(err error) tea.Cmd {
+		for i, r := range rows {
+			set(r, before[i])
+		}
+		m.status = "Cannot update flags: " + err.Error()
 		return nil
 	})
 }
+
+// moveMessage moves the marked messages, or else the selected one. Archiving
+// with the reading pane open moves the displayed message and opens the next.
+// The list changes at once while the move reaches the server.
 func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 	if target == "" {
 		return nil
 	}
-	if rows := m.markedRows(); len(rows) > 0 {
-		return m.moveMarked(rows, target, archive)
-	}
-	reading := archive && m.body != ""
+	rows := m.markedRows()
+	batch := len(rows) > 0
+	reading := !batch && archive && m.body != ""
 	pos := m.pos
 	if reading {
 		pos = m.openPosition()
@@ -274,12 +293,14 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 			return nil
 		}
 	}
-	box, r := m.active.mailbox(), m.entries[pos].envelope
-	label := "Moving"
-	if archive {
-		label = "Archiving"
+	if !batch {
+		if len(m.entries) == 0 {
+			return nil
+		}
+		rows = []*envelope{m.entries[pos].envelope}
 	}
-	work := func() error { return m.backend.move(box, r.ID, target) }
+	box, list := m.active.mailbox(), idsOf(rows)
+	work := func() error { return m.backend.moveMany(box, list, target) }
 	var sources []*group
 	if m.allMail() {
 		sources = m.sources()
@@ -287,29 +308,54 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 		for _, g := range sources {
 			boxes = append(boxes, g.mailbox())
 		}
-		work = func() error { return m.backend.moveCopies(box, r, boxes, target) }
-	}
-	return m.change(label, work, func() tea.Cmd {
-		m.movedOut(target, sources)
-		if reading {
-			return m.afterArchive(pos)
-		}
-		if m.allMail() {
-			// The message is still in this folder, so a fresh list would
-			// bring it back.
-			m.forget(r.ID)
-			m.rebuild("")
-			m.pos = min(pos, max(0, len(m.entries)-1))
-			m.hide()
+		work = func() error {
+			for _, r := range rows {
+				if err := m.backend.moveCopies(box, r, boxes, target); err != nil {
+					return err
+				}
+			}
 			return nil
 		}
-		m.rows = slices.DeleteFunc(m.rows, func(e *envelope) bool { return e == r })
-		m.pages = nil
-		m.rebuild("")
-		m.pos = min(pos, max(0, len(m.entries)-1))
-		m.hide()
-		return m.load(m.page, m.query, true)
+	}
+	m.movedOut(target, sources)
+	m.unmark(rows)
+	g, query := m.active, m.query
+	done := m.write(work, func(err error) tea.Cmd {
+		label := "Cannot move: "
+		if archive {
+			label = "Cannot archive: "
+		}
+		m.status = label + err.Error()
+		if m.active != g || m.query != query {
+			return nil
+		}
+		// Show what is really there. Moves that worked stay moved.
+		return andThen(m.load(m.page, m.query, true), func() tea.Cmd {
+			m.status = label + err.Error()
+			return nil
+		})
 	})
+	if reading {
+		return tea.Batch(done, m.afterArchive(pos))
+	}
+	moved := func(id string) bool { return slices.Contains(list, id) }
+	if moved(m.openID) {
+		m.hide()
+	}
+	keep := ""
+	if r := m.current(); r != nil && !moved(r.ID) {
+		keep = r.ID
+	}
+	// A message in a folder of all mail stays there, so a fresh list would
+	// bring it back. forget drops it from every loaded page.
+	for _, id := range list {
+		m.forget(id)
+	}
+	m.rebuild(keep)
+	if keep == "" {
+		m.pos = min(pos, max(0, len(m.entries)-1))
+	}
+	return tea.Batch(done, m.refreshQuietly())
 }
 func (m *model) navigate(delta int, key string) tea.Cmd {
 	unread := key == "n" || key == "p"
@@ -378,6 +424,12 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			}
 			background = cmd
 		}
+	case written:
+		if msg.err != nil {
+			background = msg.fail(msg.err)
+		}
+	case quietly:
+		background = msg()
 	case failure:
 		m.splash = false
 		if m.body != "" && m.openID == "" {
@@ -633,7 +685,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Cannot save your place:", err)
 		}
 	}
-	m.finishMarks()
+	m.writes.finish(5 * time.Second)
 	m.backend.close()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

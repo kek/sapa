@@ -246,9 +246,7 @@ func TestMaildir(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	m := newModel(h, 10)
 	run := func(cmd tea.Cmd) {
-		for cmd != nil {
-			_, cmd = m.Update(cmd())
-		}
+		settle(m, cmd)
 		if m.status != "" {
 			t.Fatal(m.status)
 		}
@@ -328,8 +326,8 @@ func TestArchivePicker(t *testing.T) {
 		t.Fatal("stale destination used")
 	}
 	m.groups = append(m.groups, &group{Name: "Archive"})
-	if press(m, "a") == nil || !m.busy {
-		t.Fatal("expected immediate move")
+	if press(m, "a") == nil || m.busy || len(m.entries) != 0 {
+		t.Fatal("expected the message to leave at once")
 	}
 }
 
@@ -380,9 +378,7 @@ func TestMovePickerMaildir(t *testing.T) {
 	m := newModel(h, 10)
 	run := func(cmd tea.Cmd) {
 		t.Helper()
-		for cmd != nil {
-			_, cmd = m.Update(cmd())
-		}
+		settle(m, cmd)
 		if m.status != "" {
 			t.Fatal(m.status)
 		}

@@ -52,9 +52,7 @@ func TestHTMLMaildir(t *testing.T) {
 	m.rows = []*envelope{{ID: "1234"}}
 	m.rebuild("")
 	run := func(cmd tea.Cmd) {
-		for cmd != nil {
-			_, cmd = m.Update(cmd())
-		}
+		settle(m, cmd)
 	}
 	run(m.openHTML(func(*message) error { return errors.New("viewer unavailable") }, true))
 	unread, err := h.list("inbox", 1, 10, unreadQuery)

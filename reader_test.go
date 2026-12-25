@@ -105,9 +105,7 @@ func TestReadingPaneMaildir(t *testing.T) {
 			m.Update(tea.WindowSizeMsg{Width: 80, Height: 16})
 			run := func(cmd tea.Cmd) {
 				t.Helper()
-				for cmd != nil {
-					_, cmd = m.Update(cmd())
-				}
+				settle(m, cmd)
 				if m.status != "" && m.status != "Archived · no next message" {
 					t.Fatal(m.status)
 				}
