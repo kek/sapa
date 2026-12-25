@@ -210,9 +210,15 @@ and closes the reading pane if it shows one of them. Marks are cleared when you 
 Archiving, moving and marking show on screen at once, and you can carry on
 while they reach the server. They reach it in the order you made them, and
 anything that lists mail waits for them first. If the server refuses a
-change, sapa shows the error and puts the screen right: refused marks are
-undone, and after a failed move the list is fetched again. Quitting waits up
-to five seconds for changes still on their way.
+change, sapa puts the screen right: refused marks are undone, and after a
+failed move the list is fetched again. The error stays on the bottom row
+until you press **Esc**, since it can arrive after you have moved on.
+
+Quitting waits for changes still on their way. Press **q** again to quit at
+once. If a change fails meanwhile, sapa stays open to show it. After five
+seconds sapa asks whether to quit anyway. Changes that may not have reached
+the server are listed in the terminal after sapa exits, so you can check
+them next time.
 
 Press **a** on a message. The first time, type part of a folder name to filter
 the list, select with the arrow keys, and press **Enter** to save the folder

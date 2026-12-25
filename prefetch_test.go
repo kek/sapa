@@ -158,8 +158,8 @@ func TestFailedMark(t *testing.T) {
 			press(m, "q")
 		}
 		settle(m, cmd)
-		if row.seen || *g.Unread != 2 || m.status != "Cannot mark read: Offline" {
-			t.Fatal(row.seen, *g.Unread, m.status)
+		if row.seen || *g.Unread != 2 || m.alert != "Cannot mark read: Offline" {
+			t.Fatal(row.seen, *g.Unread, m.alert)
 		}
 	}
 }

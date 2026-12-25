@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 	"syscall"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -44,6 +43,13 @@ type model struct {
 	offset              int
 
 	help, prefix, busy bool
+	// alert is a failed change, shown until Esc. alerts counts the others
+	// since.
+	alert  string
+	alerts int
+	// quitting waits for changes to reach the server. abandoned means the
+	// user chose to quit without them.
+	quitting, abandoned bool
 	// splash covers the first mail check unless a key is pressed.
 	splash  bool
 	status  string
@@ -267,11 +273,15 @@ func (m *model) mark(k string) tea.Cmd {
 	if k == "d" && !batch {
 		m.pos = min(m.pos+1, len(m.entries)-1)
 	}
-	return m.write(func() error { return m.backend.flagMany(box, list, name, on) }, func(err error) tea.Cmd {
+	label := map[string]string{"d": "Mark read", "u": "Mark unread", "!": "Unflag"}[k]
+	if k == "!" && on {
+		label = "Flag"
+	}
+	return m.write(label+": "+titles(rows), func() error { return m.backend.flagMany(box, list, name, on) }, func(err error) tea.Cmd {
 		for i, r := range rows {
 			set(r, before[i])
 		}
-		m.status = "Cannot update flags: " + err.Error()
+		m.warn("Cannot update flags: " + err.Error())
 		return nil
 	})
 }
@@ -330,12 +340,19 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 		m.gone[goneKey{box, id}] = true
 	}
 	g, query := m.active, m.query
-	done := m.write(work, func(err error) tea.Cmd {
+	action := "Move to " + target
+	if f := m.folder(target); f != nil {
+		action = "Move to " + f.Name
+	}
+	if archive {
+		action = "Archive"
+	}
+	done := m.write(action+": "+titles(rows), work, func(err error) tea.Cmd {
 		label := "Cannot move: "
 		if archive {
 			label = "Cannot archive: "
 		}
-		m.status = label + err.Error()
+		m.warn(label + err.Error())
 		for _, id := range list {
 			delete(m.gone, goneKey{box, id})
 		}
@@ -345,10 +362,7 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 			return nil
 		}
 		// Show what is really there. Moves that worked stay moved.
-		return andThen(m.load(m.page, m.query, true), func() tea.Cmd {
-			m.status = label + err.Error()
-			return nil
-		})
+		return m.load(m.page, m.query, true)
 	})
 	if reading {
 		return tea.Batch(done, m.afterArchive(pos))
@@ -445,6 +459,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 	case quietly:
 		background = msg()
+	case quitReady:
+		background = m.quitWhenReady(msg)
 	case failure:
 		m.splash = false
 		if m.body != "" && m.openID == "" {
@@ -483,6 +499,19 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.quitting {
+		// Pressing q again quits without waiting. Any other key stays.
+		m.quitting = false
+		m.status = ""
+		if k == "q" || k == "ctrl+c" {
+			m.abandoned = true
+			return tea.Quit
+		}
+	}
+	if k == "esc" && m.alert != "" {
+		m.alert, m.alerts = "", 0
+		return nil
+	}
 	m.noteLeaving(k)
 	if m.help && (k == "esc" || k == "ctrl+g") {
 		m.help = false
@@ -508,11 +537,11 @@ func (m *model) key(key tea.KeyMsg) tea.Cmd {
 			m.hide()
 			m.groupPos = min(m.groupPos, max(0, len(m.visible())-1))
 		} else if m.draft == nil {
-			return tea.Quit
+			return m.quit()
 		} else {
 			m.ask("Discard unsent draft and quit? [y/N] ", "", func(s string) tea.Cmd {
 				if s == "y" {
-					return tea.Quit
+					return m.quit()
 				}
 				return nil
 			})
@@ -700,7 +729,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "Cannot save your place:", err)
 		}
 	}
-	m.writes.finish(5 * time.Second)
+	// The screen already waited if the user chose to quit without them.
+	if !m.abandoned {
+		m.writes.finish(quitWait)
+	}
+	reportUnsent(os.Stderr, m.writes.unsent())
 	m.backend.close()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

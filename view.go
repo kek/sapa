@@ -120,6 +120,7 @@ var (
 	notice   = lipgloss.NewStyle().Foreground(lipgloss.Color("215")).Bold(true)
 	strip    = lipgloss.NewStyle().Foreground(lipgloss.Color("253")).Background(ink)
 	quote    = lipgloss.NewStyle().Foreground(lipgloss.Color("114"))
+	alarm    = lipgloss.NewStyle().Foreground(ink).Background(lipgloss.Color("209")).Bold(true)
 )
 
 func ribbon(width int, label, detail, right string, color lipgloss.Color) string {
@@ -309,6 +310,8 @@ func (m *model) View() string {
 		}
 		text := clean(p.label + p.value + "▏")
 		lines[h-1] = accent.Render(ansi.TruncateLeft(text, max(0, ansi.StringWidth(text)-w+1), ""))
+	} else if m.alert != "" {
+		lines[h-1] = alarm.Render(fit(" "+m.alertLine(), w, true))
 	} else if m.status != "" {
 		lines[h-1] = notice.Render(fit(" "+m.status, w, false))
 	}

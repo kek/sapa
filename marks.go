@@ -76,6 +76,14 @@ func idsOf(rows []*envelope) []string {
 	}
 	return list
 }
+
+// titles names the messages a change is for, briefly.
+func titles(rows []*envelope) string {
+	if len(rows) == 1 {
+		return rows[0].title()
+	}
+	return plural(len(rows), "message") + ", starting " + rows[0].title()
+}
 func plural(n int, label string) string {
 	if n == 1 {
 		return "1 " + label

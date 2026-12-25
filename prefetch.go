@@ -171,7 +171,7 @@ func (m *model) markSeen(r *envelope) {
 	m.seen(r, true)
 	result := make(chan error, 1)
 	m.edits++
-	m.writes.add(func() { result <- h.flag(box, id, "seen", true) })
+	m.writes.add("Mark read: "+r.title(), func() { result <- h.flag(box, id, "seen", true) })
 	m.background = append(m.background, func() tea.Msg {
 		if err := <-result; err != nil {
 			return markFailed{g, r, err}
@@ -187,9 +187,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.fetching--
 	case markFailed:
 		m.setSeen(msg.group, msg.row, false)
-		if !m.busy {
-			m.status = "Cannot mark read: " + msg.err.Error()
-		}
+		m.warn("Cannot mark read: " + msg.err.Error())
 	}
 	cmd := m.update(msg)
 	cmds := append(slices.Clone(m.background), cmd, m.prefetch())

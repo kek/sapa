@@ -30,8 +30,8 @@ func TestFailedFlagsUndone(t *testing.T) {
 		t.Fatal("the flag should show at once without holding up the keyboard")
 	}
 	settle(m, cmd)
-	if m.rows[0].flagged || m.status != "Cannot update flags: Offline" {
-		t.Fatal(m.rows[0].flagged, m.status)
+	if m.rows[0].flagged || m.alert != "Cannot update flags: Offline" {
+		t.Fatal(m.rows[0].flagged, m.alert)
 	}
 	m.pos = 0
 	cmd = press(m, "d")
@@ -54,8 +54,8 @@ esac`)
 		t.Fatal("the message should leave at once")
 	}
 	settle(m, cmd)
-	if len(m.entries) != 2 || m.status != "Cannot archive: Offline" {
-		t.Fatal("a failed move should show the real list", len(m.entries), m.status)
+	if len(m.entries) != 2 || m.alert != "Cannot archive: Offline" {
+		t.Fatal("a failed move should show the real list", len(m.entries), m.alert)
 	}
 }
 

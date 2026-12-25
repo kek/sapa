@@ -111,7 +111,7 @@ func TestArchiveInAllMailFails(t *testing.T) {
 	m, dir := allMailModel(t)
 	m.rows[0].MessageID = ""
 	settle(m, press(m, "a"))
-	if shown(m) != "a1 a2 a3" || moves(t, dir) != "" || !strings.Contains(m.status, "Cannot find") {
-		t.Fatal(shown(m), m.status)
+	if shown(m) != "a1 a2 a3" || moves(t, dir) != "" || !strings.Contains(m.alert, "Cannot find") {
+		t.Fatal(shown(m), m.alert)
 	}
 }
