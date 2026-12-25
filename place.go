@@ -117,7 +117,7 @@ func (m *model) resumePlace(p *place) tea.Cmd {
 		}
 		if o := l.Origin; o != nil && s.searching() {
 			if from := m.folder(o.Folder); from != nil {
-				m.origin = &origin{from, o.Query, max(1, o.Page), o.Keep}
+				m.origin = &origin{group: from, query: o.Query, page: max(1, o.Page), keep: o.Keep}
 			}
 		}
 		// Opening marks mail read, so leave it if the user marked it unread.

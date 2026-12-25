@@ -1,17 +1,22 @@
 package main
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// origin is the list to return to from search results.
+// origin is the list to return to from search results. It keeps the list
+// itself, so returning shows it at once.
 type origin struct {
-	group *group
-	query string
-	page  int
-	keep  string
+	group  *group
+	query  string
+	page   int
+	keep   string
+	saved  summary
+	folded map[string]bool
 }
 
 // The unread view is a list of its own, not a search.
@@ -23,24 +28,45 @@ func (m *model) noteOrigin(next summary) {
 	if !next.searching() {
 		m.origin = nil
 	} else if m.active != nil && !m.searching() {
-		m.origin = &origin{group: m.active, query: m.query, page: m.page}
+		m.origin = &origin{group: m.active, query: m.query, page: m.page, saved: m.summary, folded: maps.Clone(m.folded)}
 		if r := m.current(); r != nil {
 			m.origin.keep = r.ID
 		}
 	}
 }
 
+// leaveSearch shows the list the search started from as it was left, then
+// brings it up to date quietly.
 func (m *model) leaveSearch() tea.Cmd {
 	o := *m.origin
 	box := o.group.mailbox()
-	next := summary{page: o.page, query: o.query}
+	if o.saved.page == 0 {
+		return m.fetchOrigin(o)
+	}
+	s := o.saved
+	s.rows = m.present(box, s.rows)
+	s.pages = slices.Clone(s.pages)
+	for i, page := range s.pages {
+		s.pages[i] = m.present(box, page)
+	}
+	m.showSummary(o.group, s, "")
+	maps.Copy(m.folded, o.folded)
+	m.rebuild(o.keep)
+	return m.refreshQuietly(true)
+}
+
+// fetchOrigin returns to a list not kept in memory, as when sapa resumed in
+// search results.
+func (m *model) fetchOrigin(o origin) tea.Cmd {
+	box := o.group.mailbox()
 	if o.page == 1 {
-		if rows, ok := m.cache.lookup(box, o.query); ok {
-			next.rows, next.pages = rows, [][]*envelope{rows}
-			m.showSummary(o.group, next, o.keep)
-			return nil
+		if rows, _, ok := m.cache.lookup(box, o.query); ok {
+			rows = m.present(box, rows)
+			m.showSummary(o.group, summary{page: 1, query: o.query, rows: rows, pages: [][]*envelope{rows}}, o.keep)
+			return m.refreshQuietly(true)
 		}
 	}
+	next := summary{page: o.page, query: o.query}
 	return request(m, "Fetching summary", func() (summary, error) {
 		err := next.fetch(m.backend.list, box, m.size, true)
 		return next, err

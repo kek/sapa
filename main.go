@@ -27,12 +27,15 @@ type model struct {
 	onlyUnread          bool
 
 	summary
-	origin              *origin
-	entries             []entry
-	pos                 int
-	threaded            bool
-	folded              map[string]bool
-	marked              map[string]bool
+	origin   *origin
+	entries  []entry
+	pos      int
+	threaded bool
+	folded   map[string]bool
+	marked   map[string]bool
+	// gone holds messages moved out of a folder, to leave out of lists kept
+	// from before the move.
+	gone                map[goneKey]bool
 	body, openID, title string
 	opened              *message
 	layout              layout
@@ -62,7 +65,7 @@ type model struct {
 }
 
 func newModel(h himalaya, size int) *model {
-	return &model{backend: h, size: size, threaded: true, folded: map[string]bool{}, marked: map[string]bool{}, busy: true, status: "Checking mail…"}
+	return &model{backend: h, size: size, threaded: true, folded: map[string]bool{}, marked: map[string]bool{}, gone: map[goneKey]bool{}, busy: true, status: "Checking mail…"}
 }
 func (m *model) visible() []*group {
 	if !m.onlyUnread {
@@ -162,9 +165,13 @@ func (m *model) load(page int, query string, refresh bool) tea.Cmd {
 		keep = r.ID
 	}
 	if (m.active == nil || switching) && page == 1 && !refresh {
-		if rows, ok := m.cache.lookup(g.mailbox(), query); ok {
+		if rows, fresh, ok := m.cache.lookup(g.mailbox(), query); ok {
+			rows = m.present(g.mailbox(), rows)
 			m.showSummary(g, summary{page: 1, query: query, rows: rows, pages: [][]*envelope{rows}}, keep)
-			return nil
+			if fresh {
+				return nil
+			}
+			return m.refreshQuietly(true)
 		}
 	}
 	next := summary{page: page, query: query}
@@ -319,6 +326,9 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 	}
 	m.movedOut(target, sources)
 	m.unmark(rows)
+	for _, id := range list {
+		m.gone[goneKey{box, id}] = true
+	}
 	g, query := m.active, m.query
 	done := m.write(work, func(err error) tea.Cmd {
 		label := "Cannot move: "
@@ -326,6 +336,11 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 			label = "Cannot archive: "
 		}
 		m.status = label + err.Error()
+		for _, id := range list {
+			delete(m.gone, goneKey{box, id})
+		}
+		// Refreshes started before the failure would hide the mail again.
+		m.edits++
 		if m.active != g || m.query != query {
 			return nil
 		}
@@ -355,7 +370,7 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 	if keep == "" {
 		m.pos = min(pos, max(0, len(m.entries)-1))
 	}
-	return tea.Batch(done, m.refreshQuietly())
+	return tea.Batch(done, m.refreshQuietly(false))
 }
 func (m *model) navigate(delta int, key string) tea.Cmd {
 	unread := key == "n" || key == "p"

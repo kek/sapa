@@ -61,9 +61,10 @@ drafts and the raw source still start Himalaya for each command.
 
 You can open folders while sapa fetches unread counts in the background.
 On IMAP this avoids waiting for a separate count request per folder.
-Reopening a folder within a minute reuses its first page in memory. All-mail
-and unread views are cached separately, up to eight pages in total. Press
-**g** for fresh results.
+Reopening a folder shows its first page from memory at once. If that page is
+over a minute old, or mail has moved since, sapa updates it quietly while you
+work. All-mail and unread views are kept separately, up to eight pages in
+total. Press **g** for fresh results.
 
 sapa fetches the messages around the cursor in the background, so opening the
 next one is usually immediate. Fetching ahead does not mark them read. Messages
@@ -90,7 +91,9 @@ searches the folder that holds all mail if the server has one, as Gmail does.
 Otherwise it searches the current folder only.
 
 **Esc** leaves the results of **f** or **/** and returns to the list and message
-you started from. If a message is open, the first **Esc** closes it. **q**
+you started from. The list shows at once as you left it, with the same page
+and folded threads, and is then updated quietly. Mail you archived or moved
+in the meantime is left out. If a message is open, the first **Esc** closes it. **q**
 returns to the folder list. Within results, **l** switches between unread and
 all matches and **L** shows all matches.
 

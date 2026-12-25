@@ -77,17 +77,28 @@ func (m *model) write(work func() error, fail func(error) tea.Cmd) tea.Cmd {
 	return func() tea.Msg { return written{<-result, fail} }
 }
 
+type goneKey struct{ box, id string }
+
+// present leaves out messages moved out of box since the rows were listed.
+// Mail moved out of a folder of all mail stays there, so it reappears only
+// when the user reloads with g.
+func (m *model) present(box string, rows []*envelope) []*envelope {
+	return slices.DeleteFunc(slices.Clone(rows), func(r *envelope) bool { return m.gone[goneKey{box, r.ID}] })
+}
+
 // quietly is a result applied without the busy state of a request, so the
 // keyboard stays free while it runs.
 type quietly func() tea.Cmd
 
-// refreshQuietly fetches the current page again after changes, to fill the
-// space that moved mail left. It gives up if the view changed meanwhile.
-// Unread pages are snapshots, and mail moved out of a folder of all mail is
-// still in it, so they are left alone.
-func (m *model) refreshQuietly() tea.Cmd {
+// refreshQuietly fetches the current page again, to fill the space that
+// moved mail left or to update a list shown from memory. It gives up if the
+// view changed meanwhile. After a move, unread pages are left alone, since
+// they keep mail read since they were fetched, and so is a folder of all
+// mail, which still holds what was moved. A list just reopened is fresh
+// enough as a first page, wherever it came from.
+func (m *model) refreshQuietly(reopened bool) tea.Cmd {
 	g, query, page, edits := m.active, m.query, m.page, m.edits
-	if g == nil || unreadOnly(query) || m.allMail() {
+	if g == nil || !reopened && (unreadOnly(query) || m.allMail()) || unreadOnly(query) && page > 1 {
 		return nil
 	}
 	box, list, size := g.mailbox(), m.backend.list, m.size
@@ -95,9 +106,16 @@ func (m *model) refreshQuietly() tea.Cmd {
 		m.writes.wait()
 		rows, err := list(box, page, size, query)
 		return quietly(func() tea.Cmd {
-			if err != nil || m.active != g || m.query != query || m.page != page || m.edits != edits {
+			if m.active != g || m.query != query || m.page != page || m.edits != edits {
 				return nil
 			}
+			if err != nil {
+				if reopened && m.status == "" && !m.busy {
+					m.status = "Showing the list from memory · cannot update it: " + err.Error()
+				}
+				return nil
+			}
+			rows = m.present(box, rows)
 			keep, pos := "", m.pos
 			if r := m.current(); r != nil {
 				keep = r.ID

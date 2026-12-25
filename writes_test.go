@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func writesModel(t *testing.T, script string) *model {
@@ -68,7 +70,7 @@ esac`)
 		t.Fatal("the refresh should fill the page and keep the cursor", m.entries)
 	}
 	// A change made while the refresh runs makes its result stale.
-	refresh := m.refreshQuietly()
+	refresh := m.refreshQuietly(false)
 	msg := refresh()
 	m.rows[0].flagged = true
 	m.edits++
@@ -78,5 +80,50 @@ esac`)
 	}
 	if _, ok := msg.(quietly); !ok || strings.Contains(m.status, "…") {
 		t.Fatal("a quiet refresh should not show progress", m.status)
+	}
+}
+
+func TestLeaveSearchAtOnce(t *testing.T) {
+	m := writesModel(t, `case "$*" in
+*search*) echo '{"envelopes":[{"id":"2"}],"errors":[]}' ;;
+*"envelope list"*) echo '{"envelopes":[{"id":"1"},{"id":"3"}],"errors":[]}' ;;
+*) echo '{"errors":[]}' ;;
+esac`)
+	m.page = 2
+	m.pages = [][]*envelope{{{ID: "0"}}, m.rows}
+	m.folded["1"] = true
+	m.pos = 1
+	settle(m, press(m, "/"))
+	press(m, "x")
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	settle(m, cmd)
+	if !m.searching() || len(m.entries) != 1 {
+		t.Fatal("expected search results")
+	}
+	// Archive the result: it is message 2 of the folder.
+	settle(m, press(m, "a"))
+	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.busy || m.searching() || m.page != 2 || !m.folded["1"] || len(m.entries) != 1 || m.current().ID != "1" {
+		t.Fatal("the folder should show at once without the archived mail", m.page, m.folded, len(m.entries))
+	}
+	settle(m, cmd)
+	if len(m.entries) != 2 || m.entries[1].ID != "3" {
+		t.Fatal("the folder should then be updated", m.entries)
+	}
+}
+
+func TestReopenFolderAtOnce(t *testing.T) {
+	m := writesModel(t, `echo '{"envelopes":[{"id":"1"},{"id":"9"}],"errors":[]}'`)
+	m.remember("inbox", "", m.rows)
+	m.cache.stale(cacheKey{"inbox", ""})
+	m.gone[goneKey{"inbox", "2"}] = true
+	settle(m, press(m, "q"))
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.busy || m.active == nil || len(m.entries) != 1 {
+		t.Fatal("the kept page should show at once, without moved mail")
+	}
+	settle(m, cmd)
+	if len(m.entries) != 2 || m.entries[1].ID != "9" {
+		t.Fatal("the page should then be updated", m.entries)
 	}
 }

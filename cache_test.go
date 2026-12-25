@@ -78,20 +78,25 @@ func TestSummaryCache(t *testing.T) {
 	g := &group{Name: "inbox"}
 	rows := []*envelope{{ID: "one"}}
 	m.remember("inbox", "", rows)
-	if _, ok := m.cache.lookup("other", ""); ok {
+	if _, _, ok := m.cache.lookup("other", ""); ok {
 		t.Fatal("wrong mailbox")
 	}
-	if _, ok := m.cache.lookup("inbox", unreadQuery); ok {
+	if _, _, ok := m.cache.lookup("inbox", unreadQuery); ok {
 		t.Fatal("wrong query")
+	}
+	if _, fresh, ok := m.cache.lookup("inbox", ""); !ok || !fresh {
+		t.Fatal("new page should be fresh")
 	}
 	m.remember("inbox", unreadQuery, rows)
 	m.changed(g, nil)
-	if len(m.cache) != 0 {
-		t.Fatal("move left stale rows")
+	for _, query := range []string{"", unreadQuery} {
+		if kept, fresh, ok := m.cache.lookup("inbox", query); !ok || fresh || len(kept) != 1 {
+			t.Fatal("a move should keep the page to show while updating it")
+		}
 	}
-	m.cache[cacheKey{"inbox", ""}] = cachedPage{time.Now().Add(-cacheLifetime), rows}
-	if _, ok := m.cache.lookup("inbox", ""); ok {
-		t.Fatal("expired page reused")
+	m.cache[cacheKey{"inbox", ""}] = cachedPage{at: time.Now().Add(-cacheLifetime), rows: rows}
+	if _, fresh, ok := m.cache.lookup("inbox", ""); !ok || fresh {
+		t.Fatal("an expired page should be shown while updating it")
 	}
 }
 

@@ -150,12 +150,12 @@ esac`)
 			settle(m, m.mark("!"))
 		}
 		_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-		settle(m, cmd)
-		want := "2"
-		if edit {
-			want = "new" // the change may show in the first folder too
+		if m.busy || m.active != m.groups[0] || m.query != "" || m.current().ID != "2" {
+			t.Fatal("the folder should show at once as it was left", edit, m.active.Name, m.query, m.current().ID)
 		}
-		if m.active != m.groups[0] || m.query != "" || m.current().ID != want {
+		// Then it is brought up to date; the change may show there too.
+		settle(m, cmd)
+		if m.active != m.groups[0] || m.current().ID != "new" {
 			t.Fatal(edit, m.active.Name, m.query, m.current().ID)
 		}
 	}
