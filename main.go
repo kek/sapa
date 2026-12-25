@@ -610,6 +610,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
+	h.pool = newPool()
 	m := newModel(h, size)
 	m.splash = true
 	m.maxFetching = parallelFetches
@@ -633,6 +634,7 @@ func main() {
 		}
 	}
 	m.finishMarks()
+	m.backend.close()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

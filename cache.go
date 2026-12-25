@@ -22,7 +22,7 @@ func (m *model) fetchCounts() tea.Cmd {
 	}
 	req := &countRequest{changed: map[*group]bool{}}
 	m.counts = req
-	h := m.backend
+	h := m.backend.on(countLane)
 	return func() tea.Msg {
 		groups, err := h.listGroups(true)
 		return countsReady{req, groups, err}

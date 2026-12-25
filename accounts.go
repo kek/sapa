@@ -55,12 +55,19 @@ func (m *model) useAccount(name string, p *folderPicker) tea.Cmd {
 		m.status = "Already using " + name
 		return nil
 	}
-	next := himalaya{account: name, config: m.backend.config}
+	next := himalaya{account: name, config: m.backend.config, pool: newPool()}
 	if name == p.defaultAccount {
 		// Share the archive choice made when running without -a.
 		next.account = ""
 	}
-	return request(m, "Switching to "+name, next.groups, func(groups []*group) tea.Cmd {
+	return request(m, "Switching to "+name, func() ([]*group, error) {
+		groups, err := next.groups()
+		if err != nil {
+			next.close()
+		}
+		return groups, err
+	}, func(groups []*group) tea.Cmd {
+		m.backend.close()
 		m.backend = next
 		m.resuming = nil
 		m.active = nil

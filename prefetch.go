@@ -95,7 +95,7 @@ func (m *model) prefetch() tea.Cmd {
 		return nil
 	}
 	var cmds []tea.Cmd
-	h := m.backend
+	h := m.backend.on(prefetchLane)
 	for _, r := range m.nearby() {
 		if m.fetching >= m.maxFetching {
 			break

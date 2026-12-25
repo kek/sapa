@@ -52,6 +52,13 @@ counts as leaving from where you pressed the first one. Use `-a` to start in
 another account. The place is saved on exit under `~/.local/state/sapa/`, or
 `$XDG_STATE_HOME/sapa/` if set. It holds message IDs and the search, but no mail.
 
+sapa keeps Himalaya running in the background, so it logs in to the server
+once rather than for every command. It uses separate sessions for what you
+are waiting for, for fetching ahead and for unread counts, so none of them
+waits behind another. After three quiet minutes a session logs in again on
+its next command, in case the server dropped the connection. Sending,
+drafts and the raw source still start Himalaya for each command.
+
 You can open folders while sapa fetches unread counts in the background.
 On IMAP this avoids waiting for a separate count request per folder.
 Reopening a folder within a minute reuses its first page in memory. All-mail

@@ -179,7 +179,8 @@ func testMailbox(t *testing.T) (himalaya, string) {
 			check(os.MkdirAll(filepath.Join(root, box, part), 0700))
 		}
 	}
-	h := himalaya{"test", filepath.Join(dir, "config.toml")}
+	h := himalaya{account: "test", config: filepath.Join(dir, "config.toml"), pool: newPool()}
+	t.Cleanup(h.close)
 	check(os.WriteFile(h.config, []byte(fmt.Sprintf("[accounts.test]\ndefault=true\nemail=\"me@example.org\"\n[accounts.test.maildir]\nroot=%q\n", root)), 0600))
 	return h, root
 }
@@ -306,7 +307,7 @@ func TestArchivePicker(t *testing.T) {
 	if err != nil || saved != "Saved" {
 		t.Fatal(saved, err)
 	}
-	for _, other := range []himalaya{{"other", h.config}, {h.account, "other.toml"}} {
+	for _, other := range []himalaya{{account: "other", config: h.config}, {account: h.account, config: "other.toml"}} {
 		if id, err := other.loadArchive(); err != nil || id != "" {
 			t.Fatal("preference leaked across accounts or configurations")
 		}

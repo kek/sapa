@@ -16,7 +16,21 @@ import (
 	"golang.org/x/net/html"
 )
 
-type himalaya struct{ account, config string }
+type himalaya struct {
+	account, config string
+	// pool keeps Himalaya sessions open. Without one, every command starts
+	// a process.
+	pool *pool
+	lane lane
+}
+
+// on returns a copy that runs its commands in the given lane.
+func (h himalaya) on(l lane) himalaya {
+	h.lane = l
+	return h
+}
+func (h himalaya) close() { h.pool.close() }
+
 type group struct {
 	ID, Name, Role string
 	Unread, Total  *int
@@ -74,6 +88,11 @@ func (p *partial) Error() string {
 }
 
 func (h himalaya) run(raw bool, input []byte, args ...string) ([]byte, error) {
+	if !raw && input == nil {
+		if out, ok, err := h.runInSession(args); ok {
+			return out, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	var opts []string
