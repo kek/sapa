@@ -287,15 +287,17 @@ func (m *model) mark(k string) tea.Cmd {
 }
 
 // moveMessage moves the marked messages, or else the selected one. Archiving
-// with the reading pane open moves the displayed message and opens the next.
-// The list changes at once while the move reaches the server.
-func (m *model) moveMessage(target string, archive bool) tea.Cmd {
+// or reporting spam with the reading pane open moves the displayed message and
+// opens the next. action names the move ("Archive", "Spam"); empty means a
+// plain move to the target. The list changes at once while the move reaches
+// the server.
+func (m *model) moveMessage(target, action string) tea.Cmd {
 	if target == "" {
 		return nil
 	}
 	rows := m.markedRows()
 	batch := len(rows) > 0
-	reading := !batch && archive && m.body != ""
+	reading := !batch && action != "" && m.body != ""
 	pos := m.pos
 	if reading {
 		pos = m.openPosition()
@@ -340,19 +342,20 @@ func (m *model) moveMessage(target string, archive bool) tea.Cmd {
 		m.gone[goneKey{box, id}] = true
 	}
 	g, query := m.active, m.query
-	action := "Move to " + target
-	if f := m.folder(target); f != nil {
-		action = "Move to " + f.Name
-	}
-	if archive {
-		action = "Archive"
-	}
-	done := m.write(action+": "+titles(rows), work, func(err error) tea.Cmd {
-		label := "Cannot move: "
-		if archive {
-			label = "Cannot archive: "
+	label, verb := action, "move"
+	switch action {
+	case "":
+		label = "Move to " + target
+		if f := m.folder(target); f != nil {
+			label = "Move to " + f.Name
 		}
-		m.warn(label + err.Error())
+	case "Archive":
+		verb = "archive"
+	case "Spam":
+		verb = "move to spam"
+	}
+	done := m.write(label+": "+titles(rows), work, func(err error) tea.Cmd {
+		m.warn("Cannot " + verb + ": " + err.Error())
 		for _, id := range list {
 			delete(m.gone, goneKey{box, id})
 		}
@@ -676,6 +679,8 @@ func (m *model) summaryKey(k string) tea.Cmd {
 		m.rebuild(r.ID)
 	case "a":
 		return m.archive()
+	case "X":
+		return m.spam()
 	case "B":
 		m.prefix = true
 		m.status = "B-   m move to mailbox"

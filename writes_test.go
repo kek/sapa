@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -125,5 +127,35 @@ func TestReopenFolderAtOnce(t *testing.T) {
 	settle(m, cmd)
 	if len(m.entries) != 2 || m.entries[1].ID != "9" {
 		t.Fatal("the page should then be updated", m.entries)
+	}
+}
+
+func TestSpam(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "calls")
+	m := writesModel(t, `echo "$*" >> `+log+`
+case "$*" in
+*"message move"*) [ -n "$FAIL" ] && { echo '{"error":"Offline"}'; exit 1; } ; echo '{}' ;;
+*"envelope list"*) echo '{"envelopes":[{"id":"2"}],"errors":[]}' ;;
+esac`)
+	if press(m, "X") != nil || len(m.entries) != 2 || !strings.HasPrefix(m.status, "No spam folder") {
+		t.Fatal("without a junk folder nothing should move", m.status)
+	}
+	m.groups = append(m.groups, &group{Name: "Junk", Role: "junk"})
+	settle(m, press(m, ".X"))
+	if len(m.entries) != 1 || m.current().ID != "2" || m.alert != "" {
+		t.Fatal("the marked message should leave at once", len(m.entries), m.alert)
+	}
+	calls, _ := os.ReadFile(log)
+	if !strings.Contains(string(calls), "message move --from=inbox --to=Junk -- 1") {
+		t.Fatal(string(calls))
+	}
+	t.Setenv("FAIL", "1")
+	settle(m, press(m, "X"))
+	if m.alert != "Cannot move to spam: Offline" {
+		t.Fatal(m.alert)
+	}
+	m.active = m.groups[2]
+	if press(m, "X") != nil || m.status != "Already in Junk" {
+		t.Fatal(m.status)
 	}
 }

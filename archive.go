@@ -166,7 +166,7 @@ func (m *model) pickFolder(key tea.KeyMsg) tea.Cmd {
 			return m.useAccount(g.Name, p)
 		}
 		if p.mode == moveTo {
-			return m.moveMessage(g.mailbox(), false)
+			return m.moveMessage(g.mailbox(), "")
 		}
 		if err := m.backend.saveArchive(g.mailbox()); err != nil {
 			m.status = "Cannot save archive folder: " + err.Error()
@@ -189,8 +189,25 @@ func (m *model) archive() tea.Cmd {
 			m.status = "Already in " + g.Name
 			return nil
 		}
-		return m.moveMessage(g.mailbox(), true)
+		return m.moveMessage(g.mailbox(), "Archive")
 	}
 	m.openPicker(archiveTo)
+	return nil
+}
+
+// spam moves the marked messages, or else the selected one, to the folder
+// with the junk role.
+func (m *model) spam() tea.Cmd {
+	for _, g := range m.groups {
+		if g.Role != "junk" {
+			continue
+		}
+		if g == m.active {
+			m.status = "Already in " + g.Name
+			return nil
+		}
+		return m.moveMessage(g.mailbox(), "Spam")
+	}
+	m.status = "No spam folder · this account has no folder with the junk role"
 	return nil
 }

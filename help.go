@@ -38,7 +38,7 @@ func (m *model) shortcuts() []shortcut {
 		raw = "article"
 	}
 	common := []shortcut{
-		{"d", "mark read"}, {"u", "mark unread"}, {"!", "flag"}, {"B m", "move to folder"},
+		{"d", "mark read"}, {"u", "mark unread"}, {"!", "flag"}, {"B m", "move to folder"}, {"X", "spam"},
 		{".", "mark for next command"}, {":", "mark all"},
 		{"A", "archive folder"}, {"/", "search"}, {"f", "mail from sender"}, {"[/]", "newer/older page"},
 		{"TAB", "fold thread"}, {"t", threads}, {"L", "all mail"},

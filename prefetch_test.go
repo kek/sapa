@@ -127,7 +127,7 @@ func TestMoveWaitsForMark(t *testing.T) {
 	settle(m, m.prefetch())
 	touch(t, dir, "hold")
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	m.moveMessage("archive", false)
+	m.moveMessage("archive", "")
 	if m.busy || len(m.entries) != 0 {
 		t.Fatal("the move should not hold up the keyboard")
 	}

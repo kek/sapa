@@ -118,6 +118,7 @@ the selected message and mark it read. The raw view stops after 1 MB.
 | d / u / ! | Mark read and advance / mark unread / toggle flag |
 | a / A | Archive the selected message / choose the archive folder |
 | B then m | Pick a mailbox and move the selected message |
+| X | Move the selected message to spam |
 | . / : | Mark the selected message and advance / mark all messages in the summary |
 | / | Search with a Himalaya query such as `subject:invoice` or `from:alice is:unread` |
 | f | Find all mail from this sender |
@@ -199,7 +200,7 @@ again on a marked message to unmark it. **:** marks every message in the
 summary, or clears the marks if all are already marked. Marked messages show
 a **\*** and the ribbon shows how many are marked.
 
-While messages are marked, **d**, **u**, **!**, **a** and **B m** act on all of
+While messages are marked, **d**, **u**, **!**, **a**, **X** and **B m** act on all of
 them instead of on the selected message, and then clear their marks. **!**
 flags them all unless all are already flagged, in which case it clears the
 flags. Archiving or moving marked messages keeps the cursor in the summary,
@@ -235,6 +236,11 @@ Gmail keeps every message in All Mail, where **f** searches. There, archiving
 moves the message out of the inbox and the folder you started from, and drops
 it from the results. It appears again if you reload the list, since it is still
 in All Mail. **B m** works the same way.
+
+**X** moves the message to spam: the folder Himalaya reports with the junk
+role, such as Junk or Spam. It works like **a**, including in the reading
+pane, where it opens the next message. sapa only moves the message; any spam
+filtering is up to your mail provider.
 
 Press **A** from the group list or summary to change the destination without
 moving mail. The group list marks the chosen folder with **◆ archive**.
