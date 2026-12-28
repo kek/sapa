@@ -9,4 +9,4 @@ func runViewer() error {
 }
 
 // Only Linux builds open the HTML viewer.
-var gioModules = ""
+var gioModules, schemaDirs = "", ""

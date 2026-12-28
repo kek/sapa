@@ -25,11 +25,13 @@
         lib.genAttrs systems (
           system: f nixpkgs.legacyPackages.${system} himalaya.packages.${system}.default
         );
-      # Where to find WebKitGTK and the GIO TLS module it needs for https
-      # images, which NixOS has no system-wide paths for.
+      # Where to find WebKitGTK, the GIO TLS module it needs for https
+      # images, and the GSettings schemas it needs to draw at all (what
+      # wrapGAppsHook would add), which NixOS has no system-wide paths for.
       webkitFlags = pkgs: [
         "-X=main.webkitLibrary=${lib.getLib pkgs.webkitgtk_4_1}/lib/libwebkit2gtk-4.1.so.0"
         "-X=main.gioModules=${pkgs.glib-networking}/lib/gio/modules"
+        "-X=main.schemaDirs=${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}"
       ];
     in
     {

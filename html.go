@@ -73,9 +73,7 @@ func launchViewer(msg *message) error {
 		return err
 	}
 	cmd := exec.Command(exe, "--html-viewer")
-	if gioModules != "" {
-		cmd.Env = append(os.Environ(), "GIO_EXTRA_MODULES="+strings.Trim(gioModules+":"+os.Getenv("GIO_EXTRA_MODULES"), ":"))
-	}
+	cmd.Env = viewerEnv(os.Environ())
 	cmd.Stdin = strings.NewReader(msg.document())
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -103,6 +101,37 @@ func launchViewer(msg *message) error {
 		cmd.Process.Kill()
 		return errors.New("HTML viewer timed out")
 	}
+}
+
+// viewerEnv puts the build's GIO modules and GSettings schemas first in the
+// viewer's search paths. Without the schemas WebKitGTK loads a page but
+// never draws it, and only a shell set up by Nix tends to have them: started
+// from a desktop launcher, the window stays blank.
+func viewerEnv(env []string) []string {
+	if gioModules == "" && schemaDirs == "" {
+		return nil // inherit
+	}
+	get := func(key string) (string, bool) {
+		for i := len(env) - 1; i >= 0; i-- {
+			if k, v, ok := strings.Cut(env[i], "="); ok && k == key {
+				return v, true
+			}
+		}
+		return "", false
+	}
+	out := append([]string(nil), env...)
+	if gioModules != "" {
+		old, _ := get("GIO_EXTRA_MODULES")
+		out = append(out, "GIO_EXTRA_MODULES="+strings.Trim(gioModules+":"+old, ":"))
+	}
+	if schemaDirs != "" {
+		old, ok := get("XDG_DATA_DIRS")
+		if !ok || old == "" {
+			old = "/usr/local/share:/usr/share" // the spec's default when unset
+		}
+		out = append(out, "XDG_DATA_DIRS="+schemaDirs+":"+old)
+	}
+	return out
 }
 
 const pageStart = `<!doctype html><html><head><meta charset="utf-8">

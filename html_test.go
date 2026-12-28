@@ -80,3 +80,38 @@ func TestHTMLMaildir(t *testing.T) {
 		t.Fatal("viewer did not reuse open message")
 	}
 }
+
+func TestViewerEnv(t *testing.T) {
+	saved := [2]string{gioModules, schemaDirs}
+	defer func() { gioModules, schemaDirs = saved[0], saved[1] }()
+
+	gioModules, schemaDirs = "", ""
+	if env := viewerEnv([]string{"A=1"}); env != nil {
+		t.Fatalf("without build paths the viewer should inherit, got %q", env)
+	}
+
+	gioModules, schemaDirs = "/gio", "/schemas"
+	last := func(env []string, key string) string {
+		v := ""
+		for _, kv := range env {
+			if k, val, ok := strings.Cut(kv, "="); ok && k == key {
+				v = val
+			}
+		}
+		return v
+	}
+	env := viewerEnv([]string{"XDG_DATA_DIRS=/a:/b", "GIO_EXTRA_MODULES=/m"})
+	if got := last(env, "XDG_DATA_DIRS"); got != "/schemas:/a:/b" {
+		t.Errorf("XDG_DATA_DIRS = %q", got)
+	}
+	if got := last(env, "GIO_EXTRA_MODULES"); got != "/gio:/m" {
+		t.Errorf("GIO_EXTRA_MODULES = %q", got)
+	}
+	env = viewerEnv([]string{"HOME=/h"})
+	if got := last(env, "XDG_DATA_DIRS"); got != "/schemas:/usr/local/share:/usr/share" {
+		t.Errorf("unset XDG_DATA_DIRS = %q", got)
+	}
+	if got := last(env, "GIO_EXTRA_MODULES"); got != "/gio" {
+		t.Errorf("unset GIO_EXTRA_MODULES = %q", got)
+	}
+}

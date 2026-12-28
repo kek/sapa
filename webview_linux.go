@@ -107,6 +107,9 @@ var (
 	webkitLibrary = "libwebkit2gtk-4.1.so.0"
 	// Holds glib-networking, without which https images fail to load.
 	gioModules = ""
+	// GSettings schema directories (XDG_DATA_DIRS entries), without which
+	// WebKitGTK draws nothing.
+	schemaDirs = ""
 )
 
 func runViewer() error {
